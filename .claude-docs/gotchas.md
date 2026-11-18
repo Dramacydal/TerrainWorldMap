@@ -4,6 +4,29 @@ tags: [memory/repo, gotcha]
 
 # Gotchas
 
+## Zoom levels appended during the map opening taint it: "Interface action failed ... SetPassThroughButtons()"
+
+Symptom: opening the World Map (M) in combat prints "Interface action failed because of an AddOn ...
+AddOn 'TerrainWorldMap' tried to call the protected function 'Button:SetPassThroughButtons()'"
+(`taintLog 2`: "An action was blocked in combat because of taint from TerrainWorldMap", stack
+`ToggleWorldMap` -> `ShowUIPanel` -> `WorldMapFrame:Show` -> `OnShow` -> `RefreshAll` ->
+`RefreshAllDataProviders` -> `QuestDataProvider:AddQuest` -> `AcquirePin` -> `CheckMouseButtonPassthrough`).
+No `Execution tainted by TerrainWorldMap while reading ...` line shows the origin: it is a read of a
+*table field*, the log lists global reads only (the TWMFrame / Twm_areadb / Twm_mapareas lines in the log
+are unrelated: `UISpecialFrames` read on Esc, and our own event handlers).
+Cause: every opening of the map with another map than last time runs `SetMapID` ->
+`ScrollContainer:CreateZoomLevels` (a fresh `zoomLevels` table) -> `RefreshDetailLayers` ->
+`AdjustDetailLayerAlpha` -> `ipairs(self.zoomLevels)`, on the same call that goes on to the data providers.
+Levels our `CreateZoomLevels` hook appended synchronously are read there, which taints the rest of the call.
+Fix: append them a frame later (`C_Timer.After(0)`), after the opening. Anything else written into Blizzard's
+tables or state that Blizzard code reads while the map opens has the same effect (`RestoreView` /
+the wheel handler call `InstantPanAndZoom`, which leaves a tainted `targetScale` / `targetScrollX/Y` --
+`ResetZoom` in `WorldMapMixin:OnShow` reads those through `GetCanvasScale` / `GetCurrentScrollX` on a reopen).
+Never call a Blizzard method of the map from our own code at login/settings time either (it runs tainted and
+writes tainted fields): that is why a setting change edits `zoomLevels` in place instead of
+`container:OnCanvasSizeChanged()`. A tainted nil is still tainted: cutting levels off with `levels[i] = nil`
+does not make the table clean again.
+
 ## A WMO group's own local index (`GroupNum`) is not unique across a whole map
 
 `gen_wmo_tiles.js`'s WMO tile group management feature (`Twm_WMOTiles[map]` as

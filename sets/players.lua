@@ -18,25 +18,68 @@ local function UnitDisplayName(unit)
     return name;
 end
 
-local addpoint = function(name, unit)
-    TWMPoints_AddMobilePoint(nil, name, unit, nil, nil);
+-- The icons the game's own World Map draws for a unit (GroupMembersDataProvider.lua and
+-- UnitPositionFrameTemplates.lua of its UI): the texture (an atlas where `atlas` is set), the size in
+-- pixels -- drawn as is, not scaled by the Icon size option --, and whether it is colored by the unit's
+-- class. These are the Classic clients'; WoW: Forever's are Twm_UnitIcons (Data_Forever/mapdata_poi.lua).
+local DEFAULT_UNIT_ICONS = {
+    player = {texture = "Interface\\WorldMap\\WorldMapArrow", size = 16},
+    party = {texture = "Interface\\WorldMap\\WorldMapPartyIcon", size = 16},
+    raid = {texture = "Interface\\WorldMap\\WorldMapPartyIcon", size = 16},
+};
 
-    TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetTexture",
-            "Interface\\AddOns\\TerrainWorldMap\\images\\Icons\\Icon-PartyUnit", nil, nil, "NEAREST");
-    if(string.find(unit,"party")) then
-        TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetVertexColor",1,0.4,0.4,1);
-    elseif(string.find(unit,"raid")) then
-        TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetVertexColor",1,1,0.3,1);
-    else
-        TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetVertexColor",0.4,0.6,1,1);
-    end
-    TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetTexCoord",0,1,0,1);
-    TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","Show");
+local unitclasses = {};
+local playerfacing;
+local positiontime = 0;
+local PLAYER_POSITION_INTERVAL = 1/30; -- same as TWM_FOLLOW_INTERVAL (TerrainWorldMap.lua)
+
+local function UnitIcon(unit)
+    return (Twm_UnitIcons or DEFAULT_UNIT_ICONS)[unit:match("^%a+")];
 end
 
-function set.getmobilepoints(name)
+local addpoint = function(name, unit)
+    local icon = UnitIcon(unit);
+    TWMPoints_AddMobilePoint(nil, name, unit, {fixedsize = icon.size}, nil);
+
+    TWMPoints_SetupMobilePointF(nil, name, unit, "Icon", icon.atlas and "SetAtlas" or "SetTexture", icon.texture);
+    TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetVertexColor",1,1,1,1);
+    TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","Show");
+    unitclasses[unit] = nil;
+
+    -- the player's arrow is made already turned the way the character faces
+    if(unit == "player") then
+        playerfacing = GetPlayerFacing();
+        if(playerfacing) then
+            TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetRotation", playerfacing);
+        end
+    end
+end
+
+-- Colors the unit's icon by its class, where the game's own icon for it is.
+local function SetUnitIconColor(unit)
+    local class = select(2, UnitClass(unit));
+    if(unitclasses[unit] == class) then return; end
+    unitclasses[unit] = class;
+
+    local color = UnitIcon(unit).classColor and class and RAID_CLASS_COLORS[class];
+    if(color) then
+        TWMPoints_SetupMobilePoint("players", unit, "Icon","SetVertexColor", color.r, color.g, color.b, 1);
+    else
+        TWMPoints_SetupMobilePoint("players", unit, "Icon","SetVertexColor", 1, 1, 1, 1);
+    end
+end
+
+-- The player's arrow points the way the character faces.
+local function SetPlayerRotation()
+    local facing = GetPlayerFacing();
+    if(not facing or facing == playerfacing) then return; end
+    playerfacing = facing;
+    TWMPoints_SetupMobilePoint("players", "player", "Icon","SetRotation", facing);
+end
+
+function set.getmobilepoints(name, frame)
     if(eventframe == nil) then
-        set.internal.CreateEventFrame();
+        set.internal.CreateEventFrame(frame);
     end
 
     addpoint(name, "player");
@@ -65,7 +108,9 @@ function set.internal.OnWorldMapUpdate()
     end
 end
 
-function set.internal.OnWorldMapUpdateUnit(u)
+-- `fast`: the 30 Hz update of the player's place (see CreateEventFrame), which leaves out what only
+-- changes with the group.
+function set.internal.OnWorldMapUpdateUnit(u, fast)
     local map, x, y = TWM_GetUnitContinentPosition(u);
     local ux, uy;
 
@@ -117,16 +162,42 @@ function set.internal.OnWorldMapUpdateUnit(u)
     end
     
     ux, uy = TWM_Big2Mini_Coord((-x*(x1-x2) + x1), (-y*(y1-y2) + y1))
-    unitlocations[u] = { map, ux, uy};
+    local location = unitlocations[u];
+    if(location) then
+        location[1], location[2], location[3] = map, ux, uy;
+    else
+        unitlocations[u] = { map, ux, uy};
+    end
+    if(not fast) then SetUnitIconColor(u); end
+    if(u == "player") then SetPlayerRotation(); end
     TWMPoints_Mobile_SetLocation("players", u, map, ux, uy);
 end
 
-function set.internal.CreateEventFrame()
+function set.internal.CreateEventFrame(frame)
     if(eventframe ~= nil) then
         return;
     end
 
-    eventframe = CreateFrame("frame");
+    eventframe = CreateFrame("frame", nil, frame);
+
+    -- The game has no event for the character turning, and the markers are updated twice a second
+    -- (TWMFrameTemplate:OnUpdate), too slowly for the arrow: it is turned every frame while the map
+    -- window is open. This frame is the window's child, so it only runs while the window is shown --
+    -- from the first frame of it being shown, before the window's own first tick.
+    -- Whenever the window is shown the arrow is turned again, whatever was cached.
+    eventframe:SetScript("OnShow", function() playerfacing = nil; end);
+    eventframe:SetScript("OnUpdate", function(self, elapsed)
+        SetPlayerRotation();
+
+        -- and the player's place on the map, 30 times a second
+        if(unitlocations.player) then
+            positiontime = positiontime + elapsed;
+            if(positiontime >= PLAYER_POSITION_INTERVAL) then
+                positiontime = 0;
+                set.internal.OnWorldMapUpdateUnit("player", true);
+            end
+        end
+    end);
 
     eventframe:SetScript("OnEvent", function(self, event, ...)
         if(event == "GROUP_ROSTER_UPDATE") then

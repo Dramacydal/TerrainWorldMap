@@ -216,7 +216,8 @@ No script writes this file, and none of the steps here regenerate it (it is
 loaded by every `.toc` right after `mapdata_continents.lua`). Edit it by
 hand when a flavor gains or loses a continent-level map. It holds two tables (Forever's
 also sets the flag `Twm_UnitSurnames = true`: its characters have a surname, returned as
-the second value of `UnitName`, and `sets/players.lua` then shows the full name):
+the second value of `UnitName`, and `sets/players.lua` then shows the full name; it also holds
+`Twm_UnitIcons`, the icons of the game's own World Map for the player and for party/raid markers):
 
 - **`Twm_ContinentMapID`** — `{ [<Map.csv Directory>] = <uiMapID> }`, one entry
   per continent/standalone island that `candidates/continents.json` (see

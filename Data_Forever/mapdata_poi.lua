@@ -21,6 +21,14 @@ Twm_ContinentMapID = {
 -- return (name, realm). sets/players.lua shows the full name only where this is set.
 Twm_UnitSurnames = true;
 
+-- The icons Forever's own World Map draws for the player and for party and raid members (atlases,
+-- sizes in pixels, party and raid colored by class); sets/players.lua has the Classic clients' own.
+Twm_UnitIcons = {
+    player = {texture = "UI-WorldMapArrow", atlas = true, size = 27},
+    party = {texture = "WhiteCircle-RaidBlips", atlas = true, size = 11, classColor = true},
+    raid = {texture = "WhiteCircle-RaidBlips", atlas = true, size = 11 * 0.75, classColor = true},
+};
+
 -- TerrainWorldMap map mapping
 -- Display_Name - Actual Map Folder Name
 -- Display name is resolved live via C_Map.GetMapInfo so it always matches

@@ -30,32 +30,54 @@ function TWM_IsWorldMapZoomRestored()
 end
 
 -- Appends levels after the last Blizzard zoom level up to the chosen maximum, with the same step
--- ratio as Blizzard's last step. Runs on every CreateZoomLevels (the canvas builds the levels again
--- on a map or size change), so a level table is only ever extended once.
+-- ratio as Blizzard's last step; the appended levels are cut off and appended again when the setting
+-- changes. The canvas builds the levels again on a map or size change.
+--
+-- Whatever this writes into the level table taints the Blizzard code that reads it afterwards, and
+-- opening the map reads the levels (SetMapID -> RefreshDetailLayers) on the same call that goes on to
+-- place the quest pins -- so that call, in combat, ends up with "Interface action failed because of
+-- an AddOn". The levels are therefore appended only after the map has been opened (see QueueExtend).
 local function ExtendZoomLevels(container)
     local levels = container.zoomLevels;
-    if(not levels or not TWM_IsWorldMapZoomIncreased() or container.twmZoomExtended == levels) then return; end
-    container.twmZoomExtended = levels;
+    if(not levels) then return; end
+    if(container.twmLevels ~= levels) then
+        container.twmLevels, container.twmStockCount, container.twmApplied = levels, #levels, false;
+    end
+    local setting = TWM_IsWorldMapZoomIncreased() and TWM_GetWorldMapZoomLevel();
+    if(container.twmApplied == setting) then return; end
+    container.twmApplied = setting;
 
-    local last = levels[#levels];
-    local target = TWM_GetWorldMapZoomLevel() * container.baseScale;
+    local stock = container.twmStockCount;
+    for i = #levels, stock + 1, -1 do
+        levels[i] = nil;
+    end
+    if(not setting) then return; end
+
+    local last = levels[stock];
+    local target = setting * container.baseScale;
     if(target <= last.scale) then return; end
 
-    local prev = levels[#levels - 1];
+    local prev = levels[stock - 1];
     local stepFactor = prev and last.scale / prev.scale or 1.5;
     stepFactor = math.max(stepFactor, 1.1);
     local steps = math.min(math.ceil(math.log(target / last.scale) / math.log(stepFactor)), MAX_EXTRA_LEVELS);
     local factor = (target / last.scale) ^ (1 / steps);
     for i = 1, steps do
-        levels[#levels + 1] = {scale = last.scale * factor ^ i, layerIndex = last.layerIndex};
+        levels[stock + i] = {scale = last.scale * factor ^ i, layerIndex = last.layerIndex};
     end
 end
 
--- Builds the zoom levels of the hooked maps again (a setting changed).
+-- After CreateZoomLevels: a frame later, when the map has been opened (or resized) and Blizzard is done
+-- with the fresh levels.
+local function QueueExtend(container)
+    C_Timer.After(0, function() ExtendZoomLevels(container); end);
+end
+
+-- Brings the levels of the hooked maps in line with the settings.
 local function RefreshZoomLevels()
     for _, name in ipairs(MAPS) do
         local container = hooked[name] and _G[name].ScrollContainer;
-        if(container and container.mapID) then container:OnCanvasSizeChanged(); end
+        if(container) then ExtendZoomLevels(container); end
     end
 end
 
@@ -78,6 +100,7 @@ local function RestoreView()
     if(not view or not WorldMapFrame:IsShown() or WorldMapFrame:GetMapID() ~= view.mapID) then return; end
     local container = WorldMapFrame.ScrollContainer;
     if(not container.zoomLevels) then return; end
+    ExtendZoomLevels(container); -- the scale may be above Blizzard's levels, and they are extended a frame later
     local scale = Clamp(view.ratio * container.baseScale, container:GetScaleForMinZoom(), container:GetScaleForMaxZoom());
     container:InstantPanAndZoom(scale, view.x, view.y, true);
 
@@ -165,7 +188,7 @@ local function Setup()
         local container = frame and frame.ScrollContainer;
         if(container and not hooked[name]) then
             hooked[name] = true;
-            hooksecurefunc(container, "CreateZoomLevels", ExtendZoomLevels);
+            hooksecurefunc(container, "CreateZoomLevels", QueueExtend);
             ExtendZoomLevels(container);
             if(name == "WorldMapFrame") then
                 SetupRestoreZoom();
@@ -188,7 +211,7 @@ eventFrame:RegisterEvent("PLAYER_LOGIN");
 eventFrame:SetScript("OnEvent", function(self, event)
     Setup();
     if(event == "PLAYER_LOGIN") then
-        -- The saved settings are in TWMOption by now: levels built earlier with the defaults are built again.
+        -- The saved settings are in TWMOption by now: levels extended earlier with the defaults are extended again.
         RefreshZoomLevels();
     end
     if(AllHooked()) then self:UnregisterEvent("ADDON_LOADED"); end

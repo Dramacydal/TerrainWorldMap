@@ -31,8 +31,20 @@ TWM_PAN_REFRESH_PX = 96;
 local FOLLOW_MARGIN_PX = TWM_PAN_MARGIN_PX;
 local FOLLOW_REFRESH_PX = TWM_PAN_REFRESH_PX;
 
+-- The ViewFrame of the map frame named `lm`, looked up once: building the name and going through
+-- _G on every call makes garbage, and this runs for every marker move.
+local viewframes = {};
+local function GetViewFrame(lm)
+    local vf = viewframes[lm];
+    if(not vf) then
+        vf = _G[lm.."ViewFrame"];
+        viewframes[lm] = vf;
+    end
+    return vf;
+end
+
 local function UsesPanning(frame)
-    return frame.followMode or _G[frame:GetName().."ViewFrame"].dragme;
+    return frame.followMode or GetViewFrame(frame:GetName()).dragme;
 end
 
 local function GetPanAnchor(vf)
@@ -79,18 +91,24 @@ end
 -- screen while the map scrolls under it.
 function TWMP_CenterOnView(point, vf, iconsz)
     local pixel = GetPixelSize(vf);
-    point:ClearAllPoints();
+    -- no ClearAllPoints: a point has only this one anchor, and SetPoint replaces it
     point:SetPoint("TOPLEFT", vf, "TOPLEFT",
         SnapToPixel(vf:GetWidth()/2 - iconsz/2, pixel, vf:GetLeft()),
         SnapToPixel(-(vf:GetHeight()/2 - iconsz/2), pixel, vf:GetTop()));end
 
 -- Icon size in view units, a whole number of physical pixels so both edges
 -- of an icon sit on the pixel grid (see SnapToPixel).
-function TWM_GetIconSize(lm)
-    local size = TWM_ICON_BASE_SIZE * (TWMOption.Frames[lm].IconSize or 1);
-    local pixel = GetPixelSize(_G[lm.."ViewFrame"]);
+-- `fixed`: a size in pixels that the IconSize option does not scale (a point's `fixedsize` option).
+function TWM_GetIconSize(lm, fixed)
+    local size = fixed or TWM_ICON_BASE_SIZE * (TWMOption.Frames[lm].IconSize or 1);
+    local pixel = GetPixelSize(GetViewFrame(lm));
     if(not pixel) then return size; end
     return math.max(pixel, SnapToPixel(size, pixel));
+end
+
+local function PointIconSize(point, lm)
+    local options = point.dat and point.dat.options;
+    return TWM_GetIconSize(lm, options and options.fixedsize);
 end
 
 function TWMPoints_RegisterSet(set)
@@ -146,7 +164,7 @@ function TWMPoints_OnMapChange(frame)
     if(frame.mobilepointframes == nil) then frame.mobilepointframes = {} end
     for h,v in pairs(sets) do
         if(v.getmobilepoints) then
-            v.getmobilepoints(h);
+            v.getmobilepoints(h, frame);
         end
     end
 
@@ -174,7 +192,7 @@ function TWMPoints_Pan(frame, x, y)
         return false;
     end
 
-    local vf = _G[frame:GetName().."ViewFrame"];
+    local vf = GetViewFrame(frame:GetName());
     local pixel = GetPixelSize(vf);
     local pa = GetPanAnchor(vf);
     pa:ClearAllPoints();
@@ -248,7 +266,7 @@ function TWMPoints_Update(frame, x, y)
     current_locy_xact = y;
 
     current_frame = frame;
-    current_viewframe = _G[lm.."ViewFrame"];
+    current_viewframe = GetViewFrame(lm);
 
     -- ensure that we have loaded the points already
     if(frame.points == nil) then
@@ -482,7 +500,7 @@ function TWMPoints_UpdateTooltip(frame, tooltip, point, op)
     };
 
     if(tooltip.points[1]) then
-        local vf = _G[lm.."ViewFrame"];
+        local vf = GetViewFrame(lm);
         tooltip:Clear();
         for h,point in ipairs(tooltip.points) do
             local legendfunc = sets[point.dat.setname].setuplegend;
@@ -600,10 +618,10 @@ end
 function TWMP_SetOffset(point, x, y) 
     local z = current_frame:GetZoom();
     local lm = current_frame:GetName();
-    local iconsz = TWM_GetIconSize(lm);
+    local iconsz = PointIconSize(point, lm);
 
     local pixel = GetPixelSize(current_viewframe);
-    point:ClearAllPoints();
+    -- no ClearAllPoints: a point has only this one anchor, and SetPoint replaces it
     point:SetPoint("TOPLEFT", GetPanAnchor(current_viewframe), "TOPLEFT",
            SnapToPixel(-(current_locx_xact - x)*z - iconsz/2, pixel, current_viewframe:GetLeft()),
            SnapToPixel((current_locy_xact - y)*z + iconsz/2, pixel, current_viewframe:GetTop()));
@@ -775,7 +793,10 @@ function TWMPoints_Mobile_SetLocation(setname, name, map, x, y)
             d.locx = x;
             d.locy = y;
             d.locmap = map;
-            d:Update(frame);
+            -- the followed point is placed by TWMFrameTemplate:FollowTick
+            if(not (frame.followMode and frame.opt.track == name)) then
+                d:Update(frame);
+            end
         end
     end
 end
@@ -785,8 +806,12 @@ function TWMPoints_SetupMobilePoint(setname, name, itahm, prop, ...)
     
     for framename,v in pairs(frames) do
         local frame = _G[framename];
-        whut = frame.mobilepoints[setname..":"..name][itahm];
-        whut[prop](whut, ...);
+        -- a frame whose map has not been loaded yet has no mobile points
+        local point = frame.mobilepoints and frame.mobilepoints[setname..":"..name];
+        if(point) then
+            whut = point[itahm];
+            whut[prop](whut, ...);
+        end
     end
 end
 
@@ -804,17 +829,23 @@ end
 function TWMPoints_HideMobile(setname, name) 
     for framename,v in pairs(frames) do
         local frame = _G[framename];
-        if(frame:IsVisible()) then
-            local d = frame.mobilepoints[setname..":"..name];
+        local d = frame.mobilepoints[setname..":"..name];
+        if(d) then
+            -- Also on a frame that is not shown (the party was left while it was closed): the
+            -- point must not come back at its last place when the frame is opened.
             d.locmap = nil;
-            d:Update(frame);
+            if(frame:IsVisible()) then
+                d:Update(frame);
+            else
+                d:Hide();
+            end
         end
     end
 end
 
 function TWMMP_Update(point, frame)
     local zoom = frame:GetZoom();
-    local vf = _G[frame:GetName().."ViewFrame"]
+    local vf = GetViewFrame(frame:GetName());
     local map = frame:GetMap();
     local minx, miny = frame:GetLocation();
     local maxx, maxy = minx + vf:GetWidth()/zoom, miny + vf:GetHeight()/zoom;
@@ -822,13 +853,16 @@ function TWMMP_Update(point, frame)
     if(map == point.locmap and
             point.locx > minx and point.locx < maxx and
             point.locy > miny and point.locy < maxy) then
-        local iconsz = TWM_GetIconSize(frame:GetName());
-        point.Icon:SetWidth(iconsz);
-        point.Icon:SetHeight(iconsz);
-        -- point's own hit-test area must track the icon size too -- see the
-        -- same fix/comment in TWMPoints_Update for the fixed-point case.
-        point:SetWidth(iconsz);
-        point:SetHeight(iconsz);
+        local iconsz = PointIconSize(point, frame:GetName());
+        if(point.twmSize ~= iconsz) then
+            point.twmSize = iconsz;
+            point.Icon:SetWidth(iconsz);
+            point.Icon:SetHeight(iconsz);
+            -- point's own hit-test area must track the icon size too -- see the
+            -- same fix/comment in TWMPoints_Update for the fixed-point case.
+            point:SetWidth(iconsz);
+            point:SetHeight(iconsz);
+        end
         if(frame.followMode and point.dat and point.dat.name == frame.opt.track) then
             TWMP_CenterOnView(point, vf, iconsz);
         else

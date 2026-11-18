@@ -56,7 +56,19 @@ implements some subset of:
   `Points.lua` itself.
 - `set.getmobilepoints(name)` / `set.OnUpdate` — only `sets/players.lua`
   uses these, for live-tracked units (player/party/raid) instead of static
-  map data.
+  map data. Those markers use the icons of the game's own World Map: the table `DEFAULT_UNIT_ICONS` in
+  `sets/players.lua` is the Classic clients' (textures, 16 px, no class color); Forever overrides it with
+  `Twm_UnitIcons` (Data_Forever/mapdata_poi.lua: atlases, 27/11/8.25 px, party and raid colored by class).
+  The size goes in as the point option `fixedsize` -- pixels, not scaled by the Icon size option
+  (`PointIconSize`, Points.lua); the player's arrow is rotated by `GetPlayerFacing()`, polled every frame from
+  the set's own event frame (there is no event for turning; the set's `OnUpdate` only runs twice a second).
+  That frame is a child of the map window (`set.getmobilepoints(name, frame)` gets the window), so it runs
+  only while the window is shown, and from the very first frame of it -- not from the window's first tick,
+  up to 0.5 s later, when the arrow would still point up. The arrow is also created already turned
+  (`addpoint`), and the cached facing is dropped whenever the window is shown (`OnShow`). The same frame moves the player's marker 30 times a
+  second (`OnWorldMapUpdateUnit("player", true)`); `TWMPoints_Mobile_SetLocation` leaves a followed point to
+  `FollowTick`. A point has a single `TOPLEFT` anchor, so `TWMP_SetOffset` does not `ClearAllPoints` first
+  (`SetPoint` replaces the anchor of the same point).
 
 Visibility of a static point is controlled by `TWMOption.Frames[lm].PointCfg[setname]`
 (`true` = hidden, absence = shown — i.e. **shown by default**). The in-frame
@@ -470,9 +482,11 @@ independent: the World Map reopens at the zoom and position it was closed with, 
 applied on `OnShow` and again from `ResetZoom` for half a second, since a resize right after opening
 resets the zoom; the pan is set exactly after `InstantPanAndZoom`: the Classic clients' version has no
 4th "ignore scale ratio" argument and blends the pan with the current scroll, which made the map drift
-a little with every reopen). A change of a setting builds the levels again (`container:OnCanvasSizeChanged()`
--> `CreateZoomLevels` -> the hook). Formerly the separate WorldMapZoomMax addon, which must not be
-loaded together with this (both would extend the levels).
+a little with every reopen). The levels are appended a frame after `CreateZoomLevels` (`QueueExtend`,
+not synchronously in the hook -- see gotchas.md, "Zoom levels appended during the map opening taint it"),
+and a change of a setting cuts the appended levels off and appends them again in place
+(`ExtendZoomLevels`; no Blizzard method is called from our code for it). Formerly the separate
+WorldMapZoomMax addon, which must not be loaded together with this (both would extend the levels).
 
 The Classic clients (Era, Anniversary, Mists) switch the World Map's mouse wheel off in
 `Blizzard_WorldMap.xml` (the scroll container's `OnMouseWheel` is `nop`, "Disable mouse wheel
