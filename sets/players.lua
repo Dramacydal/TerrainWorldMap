@@ -23,7 +23,8 @@ end
 -- pixels -- drawn as is, not scaled by the Icon size option --, and whether it is colored by the unit's
 -- class. These are the Classic clients'; WoW: Forever's are Twm_UnitIcons (Data_Forever/mapdata_poi.lua).
 local DEFAULT_UNIT_ICONS = {
-    player = {texture = "Interface\\WorldMap\\WorldMapArrow", size = 16},
+    -- the game's own map draws the arrow at 16; it is 27 here, as in WoW: Forever, where it looked right
+    player = {texture = "Interface\\WorldMap\\WorldMapArrow", size = 27},
     party = {texture = "Interface\\WorldMap\\WorldMapPartyIcon", size = 16},
     raid = {texture = "Interface\\WorldMap\\WorldMapPartyIcon", size = 16},
 };

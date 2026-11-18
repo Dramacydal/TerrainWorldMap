@@ -57,10 +57,10 @@ implements some subset of:
 - `set.getmobilepoints(name)` / `set.OnUpdate` — only `sets/players.lua`
   uses these, for live-tracked units (player/party/raid) instead of static
   map data. Those markers use the icons of the game's own World Map: the table `DEFAULT_UNIT_ICONS` in
-  `sets/players.lua` is the Classic clients' (textures, 16 px, no class color); Forever overrides it with
+  `sets/players.lua` is the Classic clients' (textures, 16 px as in the game's own map except the player's arrow, 27 px as in Forever -- 16 looked too small --, no class color); Forever overrides it with
   `Twm_UnitIcons` (Data_Forever/mapdata_poi.lua: atlases, 27/11/8.25 px, party and raid colored by class).
-  The size goes in as the point option `fixedsize` -- pixels, not scaled by the Icon size option
-  (`PointIconSize`, Points.lua); the player's arrow is rotated by `GetPlayerFacing()`, polled every frame from
+  The size goes in as the point option `fixedsize` -- pixels, not scaled by the Icon size
+  option (`PointIconSize` / `TWM_GetIconSize`, Points.lua); the player's arrow is rotated by `GetPlayerFacing()`, polled every frame from
   the set's own event frame (there is no event for turning; the set's `OnUpdate` only runs twice a second).
   That frame is a child of the map window (`set.getmobilepoints(name, frame)` gets the window), so it runs
   only while the window is shown, and from the very first frame of it -- not from the window's first tick,
