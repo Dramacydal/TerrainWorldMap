@@ -67,7 +67,10 @@ implements some subset of:
   up to 0.5 s later, when the arrow would still point up. The arrow is also created already turned
   (`addpoint`), and the cached facing is dropped whenever the window is shown (`OnShow`). The same frame moves the player's marker 30 times a
   second (`OnWorldMapUpdateUnit("player", true)`); `TWMPoints_Mobile_SetLocation` leaves a followed point to
-  `FollowTick`. A point has a single `TOPLEFT` anchor, so `TWMP_SetOffset` does not `ClearAllPoints` first
+  `FollowTick`. The player's point has the option `smooth`: `TWMP_SetOffset` does not round its offset to
+  whole physical pixels and its icon is drawn without `SetSnapToPixelGrid` / texel snapping
+  (`SetPointSmooth`, Points.lua) -- with the rounding a slow drift along one axis showed as a 1 px jump every
+  few frames. (In follow mode the map itself still scrolls in whole pixels, `FollowTick`.) A point has a single `TOPLEFT` anchor, so `TWMP_SetOffset` does not `ClearAllPoints` first
   (`SetPoint` replaces the anchor of the same point).
 
 Visibility of a static point is controlled by `TWMOption.Frames[lm].PointCfg[setname]`

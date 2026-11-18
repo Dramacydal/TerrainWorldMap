@@ -39,7 +39,7 @@ end
 
 local addpoint = function(name, unit)
     local icon = UnitIcon(unit);
-    TWMPoints_AddMobilePoint(nil, name, unit, {fixedsize = icon.size}, nil);
+    TWMPoints_AddMobilePoint(nil, name, unit, {fixedsize = icon.size, smooth = unit == "player"}, nil);
 
     TWMPoints_SetupMobilePointF(nil, name, unit, "Icon", icon.atlas and "SetAtlas" or "SetTexture", icon.texture);
     TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetVertexColor",1,1,1,1);

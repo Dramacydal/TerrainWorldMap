@@ -6,7 +6,8 @@ TerrainWorldMap ChangeLog
 - Changed: the player, party and raid markers on the browser map use the same icons as the
   game's own World Map, at their standard size (party and raid colored by class on WoW: Forever;
   the player's arrow turns the way the character faces).
-- Changed: the player's marker moves smoothly (30 times a second) and its arrow turns every frame.
+- Changed: the player's marker moves smoothly (30 times a second, in steps smaller than a screen
+  pixel) and its arrow turns every frame.
 - Fixed: opening the World Map in combat could print "Interface action failed because of an
   AddOn" (blocked Button:SetPassThroughButtons()) because of the extended zoom levels.
 - Fixed: after leaving the party with the browser window closed, the former members' markers

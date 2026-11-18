@@ -998,6 +998,10 @@ moving NEAREST-sampled ground; only a sharper icon texture would remove it. Do n
 be fractional: tile 1's texcoord uses the exact fraction, so a floored offset shears the other tiles by up to 1px.
 Follow mode: the followed unit's marker is anchored to the view center (`TWMP_CenterOnView`), not placed by its true
 position, otherwise it jitters by the view's snapping error.
+Known and accepted: in follow mode the map scrolls in whole physical pixels, so a slow drift along one axis (walking
+north with a small turn to the east) shows as a 1 px step every few frames. Sub-pixel scrolling (view position,
+pan anchor and icon offsets unrounded, icons without texture snapping) was tried and dropped -- not wanted. Only the
+player's arrow (point option `smooth`, `SetPointSmooth`) is placed at exact positions, outside follow mode.
 
 ## (Historical) "Show Points" checkmarks vanish while the map is dragged: `UIDropDownMenu_SetSelectedID` touches the shared open list
 No longer applies (no classic `UIDropDownMenu` code left); only relevant if one is reintroduced. Symptom: with the "Show Points" menu (TWMFOO) open, dragging the map (or follow mode, once a second) clears/moves its

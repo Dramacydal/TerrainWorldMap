@@ -111,6 +111,31 @@ local function PointIconSize(point, lm)
     return TWM_GetIconSize(lm, options and options.fixedsize);
 end
 
+-- A point with the `smooth` option moves in steps smaller than a screen pixel (a marker that moves
+-- all the time, the player's arrow): it is placed at its exact position instead of one rounded to
+-- whole pixels (a slow drift along one axis would otherwise show as a jump every few frames), and
+-- its icon is drawn without the client's snapping of textures to the pixel grid.
+local function IsSmoothPoint(point)
+    local options = point.dat and point.dat.options;
+    return options and options.smooth or false;
+end
+
+local function SetPointSmooth(point, smooth)
+    point.twmSmooth = smooth;
+    local icon = point.Icon;
+    if(not icon.SetSnapToPixelGrid) then return; end
+    if(smooth) then
+        if(point.twmSnap == nil) then
+            point.twmSnap, point.twmSnapBias = icon:IsSnappingToPixelGrid(), icon:GetTexelSnappingBias();
+        end
+        icon:SetSnapToPixelGrid(false);
+        icon:SetTexelSnappingBias(0);
+    elseif(point.twmSnap ~= nil) then
+        icon:SetSnapToPixelGrid(point.twmSnap);
+        icon:SetTexelSnappingBias(point.twmSnapBias);
+    end
+end
+
 function TWMPoints_RegisterSet(set)
     sets[set.name] = set;
 end
@@ -620,7 +645,8 @@ function TWMP_SetOffset(point, x, y)
     local lm = current_frame:GetName();
     local iconsz = PointIconSize(point, lm);
 
-    local pixel = GetPixelSize(current_viewframe);
+    -- a smooth point is placed exactly, see SetPointSmooth
+    local pixel = not IsSmoothPoint(point) and GetPixelSize(current_viewframe) or nil;
     -- no ClearAllPoints: a point has only this one anchor, and SetPoint replaces it
     point:SetPoint("TOPLEFT", GetPanAnchor(current_viewframe), "TOPLEFT",
            SnapToPixel(-(current_locx_xact - x)*z - iconsz/2, pixel, current_viewframe:GetLeft()),
@@ -863,6 +889,8 @@ function TWMMP_Update(point, frame)
             point:SetWidth(iconsz);
             point:SetHeight(iconsz);
         end
+        local smooth = IsSmoothPoint(point);
+        if(point.twmSmooth ~= smooth) then SetPointSmooth(point, smooth); end
         if(frame.followMode and point.dat and point.dat.name == frame.opt.track) then
             TWMP_CenterOnView(point, vf, iconsz);
         else
