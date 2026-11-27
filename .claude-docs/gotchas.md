@@ -288,7 +288,12 @@ fires continuously during a drag) visibly lags the resize. `TWMFrame_OnResizeSto
 only forces it once the size has moved `TWM_POINTS_RESIZE_REFRESH_STEP` (40)
 pixels since the last re-cull, plus always on the final mouse-up — and the
 very first resize of a session must force immediately (no delta to compare
-against yet), not silently wait for the threshold.
+against yet), not silently wait for the threshold. The step alone still let the re-cull through every few
+frames of a quick drag, so there are time limits too: the whole refresh (`SetZoom`, header layout) runs at most
+every `TWM_RESIZE_REFRESH_INTERVAL` (1/20 s) and the POI re-cull at most every
+`TWM_POINTS_RESIZE_REFRESH_INTERVAL` (0.25 s); a tick held back queues one later `TWMFrame_OnResizeStop`
+(`TWM_QueueResizeRefresh`, `C_Timer.After`) that brings in the last size, so nothing stays stale after the drag
+pauses; the mouse-up (`isFinal`) is never held back.
 
 ## The resize grip must sit exactly at the frame's true corner
 

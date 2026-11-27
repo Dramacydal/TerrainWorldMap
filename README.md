@@ -48,8 +48,8 @@ nothing to your addon folder's size or your loading screens.
 - **Inaccessible maps** (optional) — shows maps that exist in the client
   data but players can't reach (unfinished, cut or replaced ones).
 - **Flight path lines** between flight masters — hover over one to see
-  its own routes, or show every known route on the continent at once;
-  hold Shift to see the real curved flight path instead of a straight
+  its own routes (hold Alt for the routes arriving at it instead), or show
+  every known route on the continent at once; hold Shift to see the real curved flight path instead of a straight
   line (showing every route at once can be laggy on continents with a lot
   of routes, especially with Shift held). An adjustable smoothing slider
   can further curve a hovered flight master's own routes.

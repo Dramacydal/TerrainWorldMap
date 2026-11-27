@@ -3171,8 +3171,33 @@ end
 -- isFinal (the resize button's OnMouseUp) so the very last size is never
 -- left stale. The tile grid still updates live every tick either way.
 local TWM_POINTS_RESIZE_REFRESH_STEP = 40;
+
+-- The step above still let the refresh through every few frames of a quick drag, so there is a time
+-- limit as well: the tile grid and the rest are refreshed at most TWM_RESIZE_REFRESH_INTERVAL apart
+-- and the POI re-cull at most TWM_POINTS_RESIZE_REFRESH_INTERVAL apart. A tick that is held back
+-- queues one later call (the call that brings the last size in), so what is shown never stays stale.
+local TWM_RESIZE_REFRESH_INTERVAL = 1/20;
+local TWM_POINTS_RESIZE_REFRESH_INTERVAL = 0.25;
+
+local function TWM_QueueResizeRefresh(self, delay)
+    if(self.resizeRefreshQueued) then return; end
+    self.resizeRefreshQueued = true;
+    C_Timer.After(delay, function()
+        self.resizeRefreshQueued = nil;
+        TWMFrame_OnResizeStop(self);
+    end);
+end
+
 function TWMFrame_OnResizeStop(self, isFinal)
     if(not self.opt or self.inResizeRefresh) then return; end
+
+    local now = GetTime();
+    if(not isFinal and self.lastResizeRefresh and now - self.lastResizeRefresh < TWM_RESIZE_REFRESH_INTERVAL) then
+        TWM_QueueResizeRefresh(self, TWM_RESIZE_REFRESH_INTERVAL);
+        return;
+    end
+    self.lastResizeRefresh = now;
+
     TWM_LayoutHeader(self);
     self.inResizeRefresh = true;
     self.opt.Width, self.opt.Height = self:GetSize();
@@ -3187,9 +3212,15 @@ function TWMFrame_OnResizeStop(self, isFinal)
     local dw = not neverRefreshed and math.abs(w - self.lastPointsRefreshW) or 0;
     local dh = not neverRefreshed and math.abs(h - self.lastPointsRefreshH) or 0;
     local forcePoints = isFinal or neverRefreshed or dw >= TWM_POINTS_RESIZE_REFRESH_STEP or dh >= TWM_POINTS_RESIZE_REFRESH_STEP;
+    local sincePoints = self.lastPointsRefreshTime and now - self.lastPointsRefreshTime;
+    if(forcePoints and not isFinal and not neverRefreshed and sincePoints and sincePoints < TWM_POINTS_RESIZE_REFRESH_INTERVAL) then
+        forcePoints = false;
+        TWM_QueueResizeRefresh(self, TWM_POINTS_RESIZE_REFRESH_INTERVAL - sincePoints);
+    end
     if(forcePoints) then
         self.lastPointsRefreshW = w;
         self.lastPointsRefreshH = h;
+        self.lastPointsRefreshTime = now;
     end
 
     self:SetZoom(self.opt.Zoom, true, not forcePoints);

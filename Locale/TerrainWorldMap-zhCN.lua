@@ -73,7 +73,7 @@ TWM_TOOLTIP_OPT_ICONSIZE = "缩放地图上所有标记点的大小。";
 TWM_TOOLTIP_OPT_RESETPOSITION = "将地形世界地图窗口的位置、大小，以及此标签页上所有复选框和滑块恢复为默认值。当窗口出现问题时很有用。";
 TWM_TOOLTIP_OPT_SHOWFLIGHTMASTERS = "在地图上显示飞行管理员标记，按阵营区分颜色，中立飞行管理员使用单独的图标。";
 TWM_TOOLTIP_OPT_SHOWENEMYFLIGHTMASTERS = "同时显示敌对阵营的飞行管理员。默认关闭——关闭时只显示本阵营和中立的飞行管理员，与游戏内真实的飞行地图一致。";
-TWM_TOOLTIP_OPT_TOGGLEFLIGHTPATHS = "始终在地图上绘制所有已知的飞行航线。关闭时，鼠标悬停在某个飞行管理员上才会显示从该处出发的航线。无论哪种模式，按住Shift键都可以查看航线真实的弯曲路径，而不是直线。在航线较多的大陆上可能会造成卡顿，按住Shift键时尤其明显。";
+TWM_TOOLTIP_OPT_TOGGLEFLIGHTPATHS = "始终在地图上绘制所有已知的飞行航线。关闭时，鼠标悬停在某个飞行管理员上才会显示从该处出发的航线（按住Alt键则显示到达该处的航线）。无论哪种模式，按住Shift键都可以查看航线真实的弯曲路径，而不是直线。在航线较多的大陆上可能会造成卡顿，按住Shift键时尤其明显。";
 TWM_TOOLTIP_OPT_FLIGHTPATHTHICKNESS = "设置飞行航线的绘制粗细（以屏幕像素为单位）。";
 TWM_TOOLTIP_OPT_FLIGHTPATHINTERPOLATION = "在按住Shift显示真实弯曲航线时，通过在原始点之间添加额外计算的点来平滑航线，而不是显示明显的折线。0表示禁用。仅对当前鼠标悬停的飞行管理员生效，不会应用于\"显示飞行航线\"的整个大陆视图，以免造成卡顿。";
 

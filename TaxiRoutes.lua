@@ -11,6 +11,10 @@
 --                                 line display (sets/flightmasters.lua),
 --                                 deduped so an A->B and B->A row pair
 --                                 don't produce two identical entries.
+-- Twm_TaxiIncoming[nodeID]      = { otherNodeID, ... } -- the nodes that have a path
+--                                 TO nodeID (hover-preview with Alt held:
+--                                 the routes arriving at the hovered flight
+--                                 master instead of the ones leaving it).
 -- Twm_TaxiRoutesByContinent[c]  = { {x1,y1,x2,y2,fromID,toID}, ... } -- deduped
 --                                 straight line segments for the "always
 --                                 show" toggle (FlightPaths.lua), same-
@@ -22,6 +26,7 @@
 
 Twm_TaxiNodeInfo = {};
 Twm_TaxiNeighbors = {};
+Twm_TaxiIncoming = {};
 Twm_TaxiRoutesByContinent = {};
 
 -- pathID for an exact directed (fromID, toID) pair -- lets FlightPaths.lua
@@ -59,15 +64,23 @@ local function TWM_BuildTaxiRouteTables()
     end
 
     wipe(Twm_TaxiNeighbors);
+    wipe(Twm_TaxiIncoming);
     wipe(Twm_TaxiRoutesByContinent);
     wipe(Twm_TaxiPathIDByPair);
     local seenRoutePairs = {};
 
     for _, p in ipairs(Twm_taxipaths) do
         local fromID, toID = p[2], p[3];
-        Twm_TaxiPathIDByPair[fromID .. "->" .. toID] = p[1];
+        local directedKey = fromID .. "->" .. toID;
+        local seenDirected = Twm_TaxiPathIDByPair[directedKey] ~= nil;
+        Twm_TaxiPathIDByPair[directedKey] = p[1];
         local fromInfo, toInfo = Twm_TaxiNodeInfo[fromID], Twm_TaxiNodeInfo[toID];
         if(fromInfo and toInfo) then
+            if(not seenDirected) then
+                Twm_TaxiIncoming[toID] = Twm_TaxiIncoming[toID] or {};
+                tinsert(Twm_TaxiIncoming[toID], fromID);
+            end
+
             Twm_TaxiNeighbors[fromID] = Twm_TaxiNeighbors[fromID] or {};
             Twm_TaxiNeighbors[toID] = Twm_TaxiNeighbors[toID] or {};
 

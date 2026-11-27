@@ -193,7 +193,7 @@ export those separately).
 ## Flight paths (`FlightPaths.lua`, `TaxiRoutes.lua`) — the one thing that isn't a point icon
 
 Flight master markers themselves are a normal set (`sets/flightmasters.lua`,
-icon `Icon-Taxi-<Faction>`), but the routes *between* them are line
+icon `Icon-Taxi-<Faction>`; the game's own flight map icons were tried and looked worse), but the routes *between* them are line
 segments, not icons — `TWMPoints_AddPoint` only ever places a single
 fixed-size icon at one `(x,y)`, so this needed its own small rendering
 primitive instead of fitting into the point-set system.
@@ -208,6 +208,8 @@ spline points, ordered by `NodeIndex`). `TaxiRoutes.lua` runs once at load
 time and joins these into the tables everything else actually reads:
 `Twm_TaxiNodeInfo[nodeID]` (position/faction/continent),
 `Twm_TaxiNeighbors[nodeID]` (deduped adjacency list, for hover-preview),
+`Twm_TaxiIncoming[nodeID]` (the nodes with a path *to* it, for the hover-preview
+with Alt held),
 `Twm_TaxiRoutesByContinent[continent]` (deduped straight-line segments —
 each entry keeps both endpoints' node IDs, not just coordinates, for
 `TWM_IsFlightmasterVisible` re-checks below), and `Twm_TaxiPathIDByPair`
@@ -272,13 +274,17 @@ is currently hovered (`TWM_HoveredTaxiNodeID`, set/cleared from `Points.lua`'s
 that drives the custom tooltip — right where it detects a `"flightmasters"`
 point entering/leaving hover, then calls `TWM_FlightPaths_Refresh()` to
 redraw just the lines using `TWMPoints_GetCurrentView()`'s last-known view
-state, without forcing a full point recompute).
+state, without forcing a full point recompute). With **Alt** held the hover
+preview draws the routes *arriving* at the hovered flight master instead
+(`Twm_TaxiIncoming`, each drawn from the other node to the hovered one, so with
+Shift it is that directed path's own spline, not the reverse one's; the "always
+show" mode is not affected).
 
 **Straight vs. curved**: every route draws as a straight line by default;
 holding **Shift** switches it to the real curved `Twm_taxipathnodes` spline
 instead (`TWMFrameViewTemplate`'s `OnUpdate`, Templates.xml, polls
-`IsShiftKeyDown()` every tick via `TWM_FlightPaths_PollShiftKey` and forces a
-rebuild the instant it changes). Deliberately not the always-on default —
+`IsShiftKeyDown()` / `IsAltKeyDown()` every tick via `TWM_FlightPaths_PollModifierKeys`
+and forces a rebuild the instant either changes). Deliberately not the always-on default —
 a route can expand into dozens of spline segments, and the world frame's
 per-tick reposition/rescale costs the client proportionally more the more
 `Line` children it has (see `.claude-docs/gotchas.md`), so curving every
