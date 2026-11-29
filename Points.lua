@@ -10,7 +10,8 @@ local sets = {};
 local frames = {};
 
 -- state function
-local current_locx_xact, current_locy_xact;
+local current_locx_xact, current_locy_xact; -- where the last full layout was done
+local view_x, view_y; -- where the view is (see TWMPoints_GetCurrentView)
 local current_frame, current_viewframe;
 local binsert;
 
@@ -237,6 +238,8 @@ function TWMPoints_OnMove(frame, x, y, forceupdate)
         return TWMPoints_OnMapChange(frame);
     end
 
+    view_x, view_y = x, y;
+
     -- if we have run at this x, y coord recently, don't do it again --
     -- unless forceupdate is set (e.g. a window resize: the map center (x,y)
     -- doesn't change, but the viewport's own pixel size did, which changes
@@ -289,6 +292,7 @@ function TWMPoints_Update(frame, x, y)
     end
     current_locx_xact = x;
     current_locy_xact = y;
+    view_x, view_y = x, y;
 
     current_frame = frame;
     current_viewframe = GetViewFrame(lm);
@@ -399,11 +403,14 @@ function TWMPoints_Update(frame, x, y)
     end
 end
 
--- Exposes TWMPoints_Update's last-known (frame, viewport-topleft-x,
--- viewport-topleft-y) so FlightPaths.lua can redraw just the flight-path
--- lines (e.g. on hover start/stop) without forcing a full point recompute.
+-- Exposes the view as it is NOW -- (frame, viewport-topleft-x, viewport-topleft-y), as last given to
+-- TWMPoints_OnMove or TWMPoints_Update -- so FlightPaths.lua can redraw just the flight-path
+-- lines (e.g. on hover start/stop) without forcing a full point recompute. Not
+-- current_locx_xact: that is where the last FULL layout was done, and while the view pans (a drag,
+-- follow mode: TWMPoints_Pan) it can be up to FOLLOW_REFRESH_PX behind the view, which put the lines
+-- that far from where they belong until the next pan tick.
 function TWMPoints_GetCurrentView()
-    return current_frame, current_locx_xact, current_locy_xact;
+    return current_frame, view_x, view_y;
 end
 
 function TWMPoints_GetPoint(frame, id)

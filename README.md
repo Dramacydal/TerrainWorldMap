@@ -52,7 +52,8 @@ nothing to your addon folder's size or your loading screens.
   every known route on the continent at once; hold Shift to see the real curved flight path instead of a straight
   line (showing every route at once can be laggy on continents with a lot
   of routes, especially with Shift held). An adjustable smoothing slider
-  can further curve a hovered flight master's own routes.
+  can further curve a hovered flight master's own routes. The flight you
+  are on is drawn in gold, the whole route with all its stops.
 - **Player/party/raid tracking** on the map, with class-colored names and
   class icons in the tooltips.
 - **Minimap button** and a **World Map button**, both with a right-click menu.

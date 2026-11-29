@@ -51,7 +51,8 @@ local function GetWorldFrame(viewframe)
     return worldFrame;
 end
 
-local function AcquireLinePair(wf, i)
+-- The line of the flight in progress (see "Active flight" below) is gold, the others white.
+local function AcquireLinePair(wf, i, active)
     local outline, line = outlinePool[i], linePool[i];
     if(not outline) then
         outline = wf:CreateLine(nil, "ARTWORK", nil, 0);
@@ -62,6 +63,15 @@ local function AcquireLinePair(wf, i)
         line = wf:CreateLine(nil, "ARTWORK", nil, 1);
         line:SetColorTexture(1, 1, 1, 0.6);
         linePool[i] = line;
+    end
+    -- pooled lines change hands between the modes: recolored only when the kind changes
+    if(line.twmActive ~= (active or false)) then
+        line.twmActive = active or false;
+        if(active) then
+            line:SetColorTexture(1, 0.82, 0, 0.95);
+        else
+            line:SetColorTexture(1, 1, 1, 0.6);
+        end
     end
     return outline, line;
 end
@@ -148,7 +158,7 @@ local function BigToWorldOffset(bigX, bigY)
     return mx, -my;
 end
 
-local function DrawSegment(wf, idx, bigX1, bigY1, bigX2, bigY2)
+local function DrawSegment(wf, idx, bigX1, bigY1, bigX2, bigY2, active)
     local lx1, ly1 = BigToWorldOffset(bigX1, bigY1);
     local lx2, ly2 = BigToWorldOffset(bigX2, bigY2);
     local dx, dy = lx2 - lx1, ly2 - ly1;
@@ -165,7 +175,7 @@ local function DrawSegment(wf, idx, bigX1, bigY1, bigX2, bigY2)
     if(dx*dx + dy*dy < 0.00000001) then return idx; end
 
     idx = idx + 1;
-    local outline, line = AcquireLinePair(wf, idx);
+    local outline, line = AcquireLinePair(wf, idx, active);
 
     -- No manual clipping needed here -- ViewFrame has SetClipsChildren(true)
     -- (Templates.xml's TWMFrameViewTemplate OnLoad), which also covers this
@@ -205,8 +215,11 @@ end
 -- hover-preview branch below (a handful of routes at most), never for
 -- "always show" (which can be hundreds of routes at once and would turn
 -- the Shift-lag problem above from bad to worse).
-local function DrawRoute(wf, idx, fromID, toID, fromBigX, fromBigY, toBigX, toBigY, allowInterpolation)
-    if(IsShiftKeyDown()) then
+--
+-- `active`: a hop of the flight in progress -- always the real curved path (it is a handful of
+-- hops at most), and in the flight's own color.
+local function DrawRoute(wf, idx, fromID, toID, fromBigX, fromBigY, toBigX, toBigY, allowInterpolation, active)
+    if(active or IsShiftKeyDown()) then
         local pathID = Twm_TaxiPathIDByPair and Twm_TaxiPathIDByPair[fromID .. "->" .. toID];
         local spline = pathID and Twm_taxipathnodes and Twm_taxipathnodes[pathID];
         if(spline and #spline >= 2) then
@@ -214,12 +227,237 @@ local function DrawRoute(wf, idx, fromID, toID, fromBigX, fromBigY, toBigX, toBi
                 spline = TWM_CatmullRomInterpolate(spline, TWM_GetFlightPathInterpolation());
             end
             for i = 1, #spline - 1 do
-                idx = DrawSegment(wf, idx, spline[i][1], spline[i][2], spline[i+1][1], spline[i+1][2]);
+                idx = DrawSegment(wf, idx, spline[i][1], spline[i][2], spline[i+1][1], spline[i+1][2], active);
             end
             return idx;
         end
     end
-    return DrawSegment(wf, idx, fromBigX, fromBigY, toBigX, toBigY);
+    return DrawSegment(wf, idx, fromBigX, fromBigY, toBigX, toBigY, active);
+end
+
+----------------------------------------------------------------------
+-- Active flight
+--
+-- While the player is on a taxi, the route being flown is drawn on the map whatever else is shown
+-- (gold). The hooks and the way to get the route are the ones Leatrix Plus' "Show flight times" uses:
+--   * hooksecurefunc("TakeTaxiNode", function(slot)): the flight map is still valid there. The
+--     route to the destination slot is GetNumRoutes(slot) hops; hop i goes from
+--     TaxiGetNodeSlot(slot, i, true) to TaxiGetNodeSlot(slot, i, false) (Blizzard's TaxiFrame draws
+--     a route's lines the same way), so every stop of a multi-hop route is there to be had -- but
+--     only at this moment, the slots mean nothing once the map has closed.
+--   * UnitOnTaxi("player"): true once the flight has started, false once it is over.
+-- A slot has no node ID to go with it; the node's name (TaxiNodeName, "Orgrimmar, Durotar", the
+-- TaxiNodes.db2 name) is what finds it in Twm_TaxiNodeInfo. A hop whose ends are not both found
+-- is left out. Each hop is a directed TaxiPath of its own, so it has its own spline.
+----------------------------------------------------------------------
+
+local activeFlight; -- {{fromID, toID}, ...} while on a taxi
+local pendingFlight, pendingUntil; -- the route of a flight asked for, until it is seen to start
+
+-- Several nodes can have one name: Everlook, Winterspring is a node of the Alliance (52) and another of
+-- the Horde (53), each with its own paths. So a slot gives a list of candidate nodes, and the ones that
+-- make the route are picked (BuildFlightRoute).
+local nodeIDsByName;
+local function NodeIDsByName(name)
+    if(not nodeIDsByName) then
+        nodeIDsByName = {};
+        for id, info in pairs(Twm_TaxiNodeInfo) do
+            if(info.name) then
+                nodeIDsByName[info.name] = nodeIDsByName[info.name] or {};
+                tinsert(nodeIDsByName[info.name], id);
+            end
+        end
+        for _, ids in pairs(nodeIDsByName) do table.sort(ids); end
+    end
+    return nodeIDsByName[name];
+end
+
+-- Whether the player can fly from/to a node: a neutral one, or one of the player's own faction. (Not
+-- TWM_IsFlightmasterVisible: that follows the "Show enemy faction Flight masters" option, and with it
+-- on an enemy node would be as good as an own one -- Hyjal -> Everlook was drawn along the Alliance path
+-- for a Horde player that way, the two Everlook nodes scoring the same and the lower ID winning.)
+local function UsableNode(nodeID)
+    local faction = Twm_TaxiNodeInfo[nodeID].faction;
+    return faction == "Neutral" or faction == UnitFactionGroup("player");
+end
+
+-- The candidate nodes of a slot: the ones the player can use. (All of them if there is none, so that a
+-- wrong faction in the data does not lose the hop.)
+local function SlotNodeIDs(slot)
+    local name = slot and TaxiNodeName(slot);
+    local ids = name and NodeIDsByName(name);
+    if(not ids) then return nil; end
+    local usable = {};
+    for _, id in ipairs(ids) do
+        if(UsableNode(id)) then usable[#usable + 1] = id; end
+    end
+    return usable[1] and usable or ids;
+end
+
+-- How well a (from, to) pair of nodes fits a hop: only whether there is a TaxiPath between them (the hop
+-- the game flies, with a spline of its own).
+local function HopScore(fromID, toID)
+    return Twm_TaxiPathIDByPair[fromID .. "->" .. toID] and 4 or 0;
+end
+
+-- The hops of the route to a destination slot, as pairs of node IDs. Both ends of a hop are slots and
+-- the end of one hop is normally the start of the next, so the candidates are chosen for the whole route
+-- at once (the best total of HopScore, plus 1 where a hop starts at the node the previous one ended at).
+-- What the last BuildFlightRoute saw and picked, for /twm flight.
+local debugLines = {};
+
+function TWM_PrintFlightRouteDebug()
+    if(#debugLines == 0) then print("TerrainWorldMap: no flight route seen yet (take a flight first)"); end
+    for _, line in ipairs(debugLines) do print("TerrainWorldMap " .. line); end
+end
+
+local function BuildFlightRoute(destSlot)
+    wipe(debugLines);
+    local numHops = GetNumRoutes(destSlot);
+    local pairsByHop = {}; -- hop -> {{fromID, toID, score, previousIndex}, ...}
+    for hop = 1, numHops do
+        local fromSlot, toSlot = TaxiGetNodeSlot(destSlot, hop, true), TaxiGetNodeSlot(destSlot, hop, false);
+        local froms, tos = SlotNodeIDs(fromSlot), SlotNodeIDs(toSlot);
+        debugLines[#debugLines + 1] = format("hop %d: \"%s\" -> \"%s\", candidates {%s} -> {%s}", hop,
+            tostring(fromSlot and TaxiNodeName(fromSlot)), tostring(toSlot and TaxiNodeName(toSlot)),
+            froms and table.concat(froms, ",") or "none", tos and table.concat(tos, ",") or "none");
+        if(froms and tos) then
+            local options = {};
+            for _, fromID in ipairs(froms) do
+                for _, toID in ipairs(tos) do
+                    options[#options + 1] = {fromID, toID, HopScore(fromID, toID)};
+                end
+            end
+            pairsByHop[#pairsByHop + 1] = options;
+        end
+    end
+
+    -- best total ending in each option, hop by hop
+    for hop, options in ipairs(pairsByHop) do
+        for _, option in ipairs(options) do
+            local best, bestIndex = 0, nil;
+            if(hop > 1) then
+                for index, previous in ipairs(pairsByHop[hop - 1]) do
+                    local total = previous[5] + (previous[2] == option[1] and 1 or 0);
+                    if(not bestIndex or total > best) then best, bestIndex = total, index; end
+                end
+            end
+            option[5], option[4] = option[3] + best, bestIndex;
+        end
+    end
+
+    local last = #pairsByHop;
+    if(last == 0) then return nil; end
+    local bestIndex;
+    for index, option in ipairs(pairsByHop[last]) do
+        if(not bestIndex or option[5] > pairsByHop[last][bestIndex][5]) then bestIndex = index; end
+    end
+    local hops = {};
+    for hop = last, 1, -1 do
+        local option = pairsByHop[hop][bestIndex];
+        hops[hop] = {option[1], option[2]};
+        bestIndex = option[4];
+    end
+    for hop, ids in ipairs(hops) do
+        local from, to = Twm_TaxiNodeInfo[ids[1]], Twm_TaxiNodeInfo[ids[2]];
+        debugLines[#debugLines + 1] = format("picked %d: %d (%s) -> %d (%s), path %s", hop,
+            ids[1], from.faction, ids[2], to.faction, tostring(Twm_TaxiPathIDByPair[ids[1] .. "->" .. ids[2]]));
+    end
+    return hops;
+end
+
+local function SetActiveFlight(hops)
+    if(activeFlight == hops) then return; end
+    activeFlight = hops;
+    TWM_FlightPaths_Refresh();
+end
+
+-- Squared distance from (px, py) to the segment (ax, ay)-(bx, by).
+local function SegmentDistance2(px, py, ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay;
+    local len2 = dx * dx + dy * dy;
+    local t = len2 > 0 and ((px - ax) * dx + (py - ay) * dy) / len2 or 0;
+    t = math.max(0, math.min(1, t));
+    local cx, cy = ax + t * dx, ay + t * dy;
+    return (px - cx) ^ 2 + (py - cy) ^ 2;
+end
+
+-- Which hop of the flight in progress the player is on: the one whose path (the real spline, else the
+-- straight line between its ends) the player's position is nearest to. In Big coordinates; nil when
+-- the position is not known (not on a continent of ours).
+local function CurrentHop()
+    local continent, nx, ny = TWM_GetUnitContinentPosition("player");
+    local area = continent and nx and Twm_mapareas[continent] and Twm_mapareas[continent][0];
+    if(not area) then return nil; end
+    local px, py = -nx * (area[1] - area[2]) + area[1], -ny * (area[3] - area[4]) + area[3];
+
+    local best, bestDistance;
+    for i, hop in ipairs(activeFlight) do
+        local from, to = Twm_TaxiNodeInfo[hop[1]], Twm_TaxiNodeInfo[hop[2]];
+        if(from and to and from.continent == continent) then
+            local pathID = Twm_TaxiPathIDByPair[hop[1] .. "->" .. hop[2]];
+            local spline = pathID and Twm_taxipathnodes and Twm_taxipathnodes[pathID];
+            local distance;
+            if(spline and #spline >= 2) then
+                for k = 1, #spline - 1 do
+                    local d = SegmentDistance2(px, py, spline[k][1], spline[k][2], spline[k + 1][1], spline[k + 1][2]);
+                    if(not distance or d < distance) then distance = d; end
+                end
+            else
+                distance = SegmentDistance2(px, py, from.x, from.y, to.x, to.y);
+            end
+            if(not bestDistance or distance < bestDistance) then best, bestDistance = i, distance; end
+        end
+    end
+    return best;
+end
+
+-- "Request stop": the flight ends at the stop that ends the hop being flown, so the hops after it
+-- are no longer drawn.
+local function CutFlightAtNextStop()
+    if(not activeFlight) then return; end
+    local current = CurrentHop();
+    if(not current or current >= #activeFlight) then return; end
+    local hops = {};
+    for i = 1, current do hops[i] = activeFlight[i]; end
+    SetActiveFlight(hops);
+end
+
+-- Polls (4 times a second, only while a flight is asked for or in progress) whether the flight has
+-- started and whether it is over.
+local flightTracker = CreateFrame("Frame");
+flightTracker:Hide();
+local trackerElapsed = 0;
+flightTracker:SetScript("OnUpdate", function(self, elapsed)
+    trackerElapsed = trackerElapsed + elapsed;
+    if(trackerElapsed < 0.25) then return; end
+    trackerElapsed = 0;
+
+    if(pendingFlight) then
+        if(UnitOnTaxi("player")) then
+            SetActiveFlight(pendingFlight);
+            pendingFlight = nil;
+        elseif(GetTime() > pendingUntil) then
+            pendingFlight = nil; -- nothing took off (not enough gold, combat, ...)
+        end
+    elseif(activeFlight and not UnitOnTaxi("player")) then
+        SetActiveFlight(nil);
+    end
+    if(not pendingFlight and not activeFlight) then self:Hide(); end
+end);
+
+if(TakeTaxiNode and TaxiNodeName and GetNumRoutes and TaxiGetNodeSlot) then
+    hooksecurefunc("TakeTaxiNode", function(slot)
+        local hops = BuildFlightRoute(slot);
+        if(not hops) then return; end
+        pendingFlight, pendingUntil = hops, GetTime() + 5;
+        trackerElapsed = 0;
+        flightTracker:Show();
+    end);
+end
+
+if(TaxiRequestEarlyLanding) then
+    hooksecurefunc("TaxiRequestEarlyLanding", CutFlightAtNextStop);
 end
 
 -- Last known Shift and Alt state; TWM_FlightPaths_PollModifierKeys (called every tick
@@ -290,11 +528,13 @@ function TWM_FlightPaths_OnPointsUpdate(frame, x, y)
     if(sig.map == map and sig.showPaths == TWMOption.ShowFlightPaths
             and sig.showEnemy == TWMOption.ShowEnemyFlightmasters
             and sig.hovered == TWM_HoveredTaxiNodeID and sig.shift == shift and sig.alt == alt
+            and sig.flight == activeFlight
             and sig.interpolation == TWMOption.FlightPathInterpolation) then -- hover-only smoothing (DrawRoute)
         return;
     end
     sig.map, sig.showPaths, sig.showEnemy = map, TWMOption.ShowFlightPaths, TWMOption.ShowEnemyFlightmasters;
     sig.hovered, sig.shift, sig.alt, sig.interpolation = TWM_HoveredTaxiNodeID, shift, alt, TWMOption.FlightPathInterpolation;
+    sig.flight = activeFlight;
 
     local idx = 0;
 
@@ -327,6 +567,16 @@ function TWM_FlightPaths_OnPointsUpdate(frame, x, y)
                         idx = DrawRoute(wf, idx, TWM_HoveredTaxiNodeID, otherID, hovered.x, hovered.y, other.x, other.y, true);
                     end
                 end
+            end
+        end
+    end
+
+    -- The flight in progress, whatever else is drawn: each hop that is on this map.
+    if(activeFlight) then
+        for _, hop in ipairs(activeFlight) do
+            local from, to = Twm_TaxiNodeInfo[hop[1]], Twm_TaxiNodeInfo[hop[2]];
+            if(from and to and from.continent == map and to.continent == map) then
+                idx = DrawRoute(wf, idx, hop[1], hop[2], from.x, from.y, to.x, to.y, true, true);
             end
         end
     end

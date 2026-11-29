@@ -3049,6 +3049,7 @@ local TWM_SLASH_HELP = {
     "/twm overlay on|off - terrain overlay on the World Map",
     "/twm debug - open or close the debug window (checkboxes for the debug features)",
     "/twm tile <FileDataID> [...] - find WMO tiles and keep them blinking (debug); /twm tile - stop",
+    "/twm flight - print how the last flight's route was read (debug)",
 };
 
 local TWM_SLASH_COMMANDS = {
@@ -3058,6 +3059,7 @@ local TWM_SLASH_COMMANDS = {
     options = function() TWMOption_Toggle(); end,
     debug = function() TWM_ToggleDebugWindow(); end,
     tile = function(argument) return TWM_PinWMOTiles(argument); end,
+    flight = function() TWM_PrintFlightRouteDebug(); end,
     center = function()
         local wasHidden = not TWMFrame:IsShown();
         TWMFrame:Show();

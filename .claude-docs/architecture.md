@@ -274,7 +274,10 @@ is currently hovered (`TWM_HoveredTaxiNodeID`, set/cleared from `Points.lua`'s
 that drives the custom tooltip — right where it detects a `"flightmasters"`
 point entering/leaving hover, then calls `TWM_FlightPaths_Refresh()` to
 redraw just the lines using `TWMPoints_GetCurrentView()`'s last-known view
-state, without forcing a full point recompute). With **Alt** held the hover
+state, without forcing a full point recompute; that is the view as last given to `TWMPoints_OnMove`,
+NOT `current_locx_xact`, the place of the last full layout -- while the view pans (a drag, follow mode,
+`TWMPoints_Pan`) the two differ by up to `FOLLOW_REFRESH_PX`, and using the layout's put every line that far
+off, for a frame, whenever a hover or a key press redrew them). With **Alt** held the hover
 preview draws the routes *arriving* at the hovered flight master instead
 (`Twm_TaxiIncoming`, each drawn from the other node to the hovered one, so with
 Shift it is that directed path's own spline, not the reverse one's; the "always
@@ -290,6 +293,34 @@ per-tick reposition/rescale costs the client proportionally more the more
 `Line` children it has (see `.claude-docs/gotchas.md`), so curving every
 route all the time visibly lags dragging with "always show" on; as an
 on-demand glance it's fine.
+
+**Active flight** (`FlightPaths.lua`, "Active flight"): while the player is on a taxi the route being flown
+is drawn on the map in gold, whatever else is shown and always as the real curved path (`DrawRoute`'s `active`
+argument; it is a handful of hops). The way to get the route is the one Leatrix Plus' "Show flight times"
+uses: `hooksecurefunc("TakeTaxiNode", function(slot))` -- the flight map is still valid inside it, and only
+then -- and `UnitOnTaxi("player")`. A route to the destination slot is `GetNumRoutes(slot)` hops, hop *i* going
+from `TaxiGetNodeSlot(slot, i, true)` to `TaxiGetNodeSlot(slot, i, false)` (Blizzard's `TaxiFrame.lua` draws a
+route's lines from those too), so every stop of a multi-hop route can be had; each hop is a directed
+`TaxiPath` of its own (`Twm_TaxiPathIDByPair`), hence its own spline. A slot has no node ID: the node's name
+(`TaxiNodeName`, the TaxiNodes.db2 name, as in `Twm_TaxiNodeInfo`) finds it; a hop whose ends are not both
+found is left out. One name can belong to several nodes (Everlook, Winterspring is node 52 of the Alliance
+and node 53 of the Horde, each with its own paths: taking the first one found drew the Valormok -> Everlook
+hop as a straight line, there being no path from Valormok to the Alliance node), so a slot gives all its
+candidates and `BuildFlightRoute` picks them for the whole route at once, by a best-total search over the
+hops: a `TaxiPath` between the two ends scores most, and a hop starting at the node the previous one ended at
+gets a point. The candidates of a slot are only the nodes the player can use (`UsableNode`: neutral or the
+player's own faction by `UnitFactionGroup`; all of them if none is, so a wrong faction in the data does not
+lose a hop). Not `TWM_IsFlightmasterVisible`: that follows the "Show enemy faction Flight masters" option, and
+with it on the two Everlooks scored alike and the lower ID, the Alliance's, won. `/twm flight` prints what `BuildFlightRoute` saw for the last
+flight (the slot names of each hop, their candidate node IDs, the nodes picked and the path ID of each hop). A small frame (hidden unless a flight is asked for or in progress) polls 4 times a
+second: `UnitOnTaxi` true within 5 s of the hook = the flight began (otherwise nothing took off), false
+again = landed. The route is part of `lastSignature` (`sig.flight`), so starting and ending a flight
+redraws the lines. "Request stop" (`hooksecurefunc("TaxiRequestEarlyLanding")`, `CutFlightAtNextStop`): the
+flight ends at the stop that ends the hop being flown, so the hops after it are dropped from the route. The
+hop being flown is found from the player's position (`TWM_GetUnitContinentPosition("player")` in Big
+coordinates): the hop whose path -- the real spline, else the straight line -- is nearest (`CurrentHop`),
+not from the clock (Leatrix Plus counts time). Not handled: a `/reload` in mid-flight (the route is not
+saved), a flight on a continent other than the displayed one (nothing is drawn there).
 
 `TWM_IsFlightmasterVisible(faction)` (`FlightPaths.lua`) is the single
 source of truth for "should this faction's flight masters be shown right
