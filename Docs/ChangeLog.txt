@@ -3,11 +3,11 @@ TerrainWorldMap ChangeLog
 ================
 2.5.0 (November 28, 2026)
 ----------------------------
-- Added: hovering over a flight master with Alt held shows the routes arriving at it instead of
-  the ones leaving it (curved with Shift, as before).
 - Added: the flight you are on is drawn on the browser map in gold, the whole route with all its
   stops, as the real curved path, from take-off until you land. After "Request stop" the line
   ends at the nearest stop.
+- Added: hovering over a flight master with Alt held shows the routes arriving at it instead of
+  the ones leaving it (curved with Shift, as before).
 - Changed: the player, party and raid markers on the browser map use the same icons as the
   game's own World Map, at their standard size (party and raid colored by class on WoW: Forever;
   the player's arrow turns the way the character faces).

@@ -248,13 +248,6 @@ AddSlider(browserTab, "IconSize", TWM_OPTIONS_ICONSIZE, TWM_TOOLTIP_OPT_ICONSIZE
 
 AddHeader(browserTab, TWM_OPTIONS_GROUP_FLIGHTPATHS);
 
-AddCheckbox(browserTab, "ShowFlightPaths", TWM_OPTIONS_TOGGLE_FLIGHTPATHS, TWM_TOOLTIP_OPT_TOGGLEFLIGHTPATHS, false,
-    GlobalOptionGetter("ShowFlightPaths", false),
-    function(value)
-        TWMOption.ShowFlightPaths = value;
-        TWM_FlightPaths_Refresh();
-    end);
-
 AddSlider(browserTab, "FlightPathThickness", TWM_OPTIONS_FLIGHTPATH_THICKNESS, TWM_TOOLTIP_OPT_FLIGHTPATHTHICKNESS,
     TWM_FLIGHTPATH_DEFAULT_THICKNESS, 1, 4, 0.5, 1,
     TWM_GetFlightPathThickness, TWM_SetFlightPathThickness);
@@ -262,6 +255,13 @@ AddSlider(browserTab, "FlightPathThickness", TWM_OPTIONS_FLIGHTPATH_THICKNESS, T
 AddSlider(browserTab, "FlightPathInterpolation", TWM_OPTIONS_FLIGHTPATH_INTERPOLATION, TWM_TOOLTIP_OPT_FLIGHTPATHINTERPOLATION,
     TWM_FLIGHTPATH_DEFAULT_INTERPOLATION, 0, 10, 1, 0,
     TWM_GetFlightPathInterpolation, TWM_SetFlightPathInterpolation);
+
+AddCheckbox(browserTab, "ShowFlightPaths", TWM_OPTIONS_TOGGLE_FLIGHTPATHS, TWM_TOOLTIP_OPT_TOGGLEFLIGHTPATHS, false,
+    GlobalOptionGetter("ShowFlightPaths", false),
+    function(value)
+        TWMOption.ShowFlightPaths = value;
+        TWM_FlightPaths_Refresh();
+    end);
 
 -- Extras
 
