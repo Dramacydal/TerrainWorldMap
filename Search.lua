@@ -312,30 +312,50 @@ local function GoTo(frame, entry)
     end
 end
 
--- `popup.selected` is the index into all the results; the rows show the VISIBLE_ROWS of them from
--- `popup.offset` + 1 on.
+-- `popup.selected` is the index into all the results. Where the client has it, the list is the game's own
+-- scroll box with its scroll bar (WowScrollBoxList and MinimalScrollBar, `popup.scrollBox`: what the
+-- Blizzard menus and panels have); else TWM_SEARCH_VISIBLE_ROWS rows of ours show the results from
+-- `popup.offset` + 1 on, and a plain Slider scrolls them (the fallback below).
+
 local function UpdateSelection(popup)
+    if(popup.scrollBox) then
+        popup.scrollBox:ForEachFrame(function(row)
+            row.selection:SetShown(row.index == popup.selected);
+        end);
+        return;
+    end
     for i, row in ipairs(popup.rows) do
         row.selection:SetShown(popup.offset + i == popup.selected and row:IsShown());
     end
 end
 
--- Fills the rows (and the scroll bar) for the part of the results at `popup.offset`.
+local function FillRow(row, entry)
+    row.entry = entry;
+    local icon = entry.icon;
+    row.icon:SetTexture(icon[1], nil, nil, icon[2]);
+    row.icon:SetVertexColor(icon[3] or 1, icon[4] or 1, icon[5] or 1, 1);
+    row.text:SetText(entry.label or entry.name);
+end
+
+-- Gives the rows (the scroll box's, made by its initializer, or the fallback's) what is under them.
 local function ShowRows(popup)
     local total = #popup.results;
-    local scrollable = total > TWM_SEARCH_VISIBLE_ROWS;
 
+    if(popup.scrollBox) then
+        local data = {};
+        for i, entry in ipairs(popup.results) do data[i] = {entry = entry, index = i}; end
+        popup.scrollBox:SetHeight(math.max(1, math.min(total, TWM_SEARCH_VISIBLE_ROWS) * ROW_HEIGHT));
+        popup.scrollBox:SetDataProvider(CreateDataProvider(data)); -- (the rows pick up the selection themselves)
+        return;
+    end
+
+    local scrollable = total > TWM_SEARCH_VISIBLE_ROWS;
     for i, row in ipairs(popup.rows) do
         local entry = popup.results[popup.offset + i];
-        row.entry = entry;
+        row.entry, row.index = entry, popup.offset + i;
         row:SetShown(entry ~= nil);
         row:SetWidth(POPUP_WIDTH - 2 * PAD - (scrollable and (SCROLLBAR_WIDTH + 4) or 0));
-        if(entry) then
-            local icon = entry.icon;
-            row.icon:SetTexture(icon[1], nil, nil, icon[2]);
-            row.icon:SetVertexColor(icon[3] or 1, icon[4] or 1, icon[5] or 1, 1);
-            row.text:SetText(entry.label or entry.name);
-        end
+        if(entry) then FillRow(row, entry); end
     end
 
     local slider = popup.slider;
@@ -354,7 +374,7 @@ local function ShowRows(popup)
     UpdateSelection(popup);
 end
 
--- Scrolls the rows by `delta` (negative: up), as far as there is more.
+-- (the fallback) Scrolls the rows by `delta` (negative: up), as far as there is more.
 local function Scroll(popup, delta)
     local maxOffset = math.max(0, #popup.results - TWM_SEARCH_VISIBLE_ROWS);
     local offset = math.min(maxOffset, math.max(0, popup.offset + delta));
@@ -372,6 +392,7 @@ local function UpdateResults(popup)
     popup.results = results;
     popup.selected = #results > 0 and 1 or nil;
     popup.offset = 0;
+    popup.keyCursorX = nil;
     ShowRows(popup);
 
     local empty = strtrim(text) ~= "" and #results == 0;
@@ -386,10 +407,9 @@ local function Choose(popup, entry)
     GoTo(popup.frame, entry);
 end
 
-local function CreateRow(popup, i)
-    local row = CreateFrame("Button", nil, popup);
-    row:SetSize(POPUP_WIDTH - 2 * PAD, ROW_HEIGHT);
-    row:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -(PAD + EDIT_HEIGHT + 4 + (i - 1) * ROW_HEIGHT));
+-- What a row is made of: the selection's background, the icon, the name; the mouse selects it, a click
+-- chooses it. (`row.index` and `row.entry` are set when it is given a result.)
+local function BuildRow(row, popup)
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD");
 
     row.selection = row:CreateTexture(nil, "BACKGROUND");
@@ -407,25 +427,125 @@ local function CreateRow(popup, i)
     row.text:SetWordWrap(false);
 
     row:SetScript("OnEnter", function(self)
-        popup.selected = popup.offset + i;
+        -- Scrolling with the arrow keys moves the rows under a mouse that stands still, and each one that
+        -- comes under it "enters" it: that must not take the selection away from the key. It is the mouse
+        -- moving that selects (Move notes where the cursor stood).
+        if(popup.keyCursorX) then
+            local x, y = GetCursorPosition();
+            if(x == popup.keyCursorX and y == popup.keyCursorY) then return; end
+            popup.keyCursorX = nil;
+        end
+        popup.selected = self.index;
         UpdateSelection(popup);
     end);
     row:SetScript("OnClick", function(self) Choose(popup, self.entry); end);
-    return row;
 end
 
 local function Move(popup, step)
     local count = #popup.results;
     if(count == 0) then return; end
     popup.selected = ((popup.selected or 1) - 1 + step) % count + 1;
+    popup.keyCursorX, popup.keyCursorY = GetCursorPosition();
 
-    -- the selected row stays in view
+    if(popup.scrollBox) then
+        -- the selected row stays in view
+        -- (ScrollToElementDataIndex(dataIndex, alignment, offset, noInterpolation): the offset is a number)
+        popup.scrollBox:ScrollToElementDataIndex(popup.selected, ScrollBoxConstants and ScrollBoxConstants.AlignNearest, 0, true);
+        UpdateSelection(popup);
+        return;
+    end
+
     if(popup.selected <= popup.offset) then
         popup.offset = popup.selected - 1;
     elseif(popup.selected > popup.offset + TWM_SEARCH_VISIBLE_ROWS) then
         popup.offset = popup.selected - TWM_SEARCH_VISIBLE_ROWS;
     end
     ShowRows(popup);
+end
+
+-- The game's own list and scroll bar under the field (see UpdateSelection). Sets popup.scrollBox, only when
+-- all of it could be made (a client without these gets the fallback, CreateFallbackList).
+local SCROLLBAR_ROOM = 14; -- what the scroll bar takes at the right of the list, when it is shown
+
+local function CreateNativeList(popup)
+    if(not (ScrollUtil and ScrollUtil.InitScrollBoxListWithScrollBar and ScrollUtil.AddManagedScrollBarVisibilityBehavior
+            and CreateScrollBoxListLinearView and CreateDataProvider and CreateAnchor)) then
+        return;
+    end
+
+    local top = -(PAD + EDIT_HEIGHT + 4);
+    local scrollBox, scrollBar;
+    local ok = pcall(function()
+        scrollBox = CreateFrame("Frame", nil, popup, "WowScrollBoxList");
+        scrollBox:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, top);
+        scrollBox:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -PAD, top);
+        scrollBox:SetHeight(ROW_HEIGHT);
+
+        scrollBar = CreateFrame("EventFrame", nil, popup, "MinimalScrollBar");
+        scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 3, 0);
+        scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 3, 0);
+
+        local view = CreateScrollBoxListLinearView();
+        view:SetElementExtent(ROW_HEIGHT);
+        view:SetElementInitializer("Button", function(row, data)
+            if(not row.selection) then BuildRow(row, popup); end
+            row.index = data.index;
+            FillRow(row, data.entry);
+            row.selection:SetShown(data.index == popup.selected);
+        end);
+        ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view);
+
+        -- the list is narrower while the scroll bar is shown
+        ScrollUtil.AddManagedScrollBarVisibilityBehavior(scrollBox, scrollBar,
+            {CreateAnchor("TOPLEFT", popup, "TOPLEFT", PAD, top), CreateAnchor("TOPRIGHT", popup, "TOPRIGHT", -(PAD + SCROLLBAR_ROOM), top)},
+            {CreateAnchor("TOPLEFT", popup, "TOPLEFT", PAD, top), CreateAnchor("TOPRIGHT", popup, "TOPRIGHT", -PAD, top)});
+    end);
+
+    if(ok) then
+        popup.scrollBox = scrollBox;
+    else
+        if(scrollBox) then scrollBox:Hide(); end
+        if(scrollBar) then scrollBar:Hide(); end
+    end
+end
+
+-- The fallback: rows of ours and a plain Slider (the Blizzard scroll bar templates differ from client to
+-- client), shown only when there are more results than rows; the mouse wheel scrolls too.
+local function CreateFallbackList(popup)
+    for i = 1, TWM_SEARCH_VISIBLE_ROWS do
+        local row = CreateFrame("Button", nil, popup);
+        row:SetSize(POPUP_WIDTH - 2 * PAD, ROW_HEIGHT);
+        row:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD, -(PAD + EDIT_HEIGHT + 4 + (i - 1) * ROW_HEIGHT));
+        BuildRow(row, popup);
+        popup.rows[i] = row;
+    end
+
+    local slider = CreateFrame("Slider", nil, popup);
+    slider:SetOrientation("VERTICAL");
+    slider:SetSize(SCROLLBAR_WIDTH, TWM_SEARCH_VISIBLE_ROWS * ROW_HEIGHT);
+    slider:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -(PAD + 1), -(PAD + EDIT_HEIGHT + 4));
+    slider:SetValueStep(1);
+    if(slider.SetObeyStepOnDrag) then slider:SetObeyStepOnDrag(true); end
+    slider:SetMinMaxValues(0, 1);
+    slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8");
+    slider.thumb = slider:GetThumbTexture();
+    slider.thumb:SetSize(SCROLLBAR_WIDTH, 24);
+    slider.thumb:SetVertexColor(0.6, 0.6, 0.6, 0.9);
+    slider.track = slider:CreateTexture(nil, "BACKGROUND");
+    slider.track:SetAllPoints();
+    slider.track:SetColorTexture(1, 1, 1, 0.08);
+    slider:SetScript("OnValueChanged", function(self, value)
+        if(self.updating) then return; end
+        popup.offset = math.floor(value + 0.5);
+        ShowRows(popup);
+    end);
+    slider:Hide();
+    popup.slider = slider;
+
+    popup:EnableMouseWheel(true);
+    popup:SetScript("OnMouseWheel", function(self, delta)
+        Scroll(self, delta > 0 and -WHEEL_ROWS or WHEEL_ROWS);
+    end);
 end
 
 local function CreatePopup(button)
@@ -466,38 +586,8 @@ local function CreatePopup(button)
     popup.empty:SetText(TWM_SEARCH_NO_RESULTS);
 
     popup.rows, popup.results, popup.offset = {}, {}, 0;
-    for i = 1, TWM_SEARCH_VISIBLE_ROWS do
-        popup.rows[i] = CreateRow(popup, i);
-    end
-
-    -- the scroll bar, at the right of the rows: shown only when there are more results than rows. A plain
-    -- Slider (the Blizzard scroll bar templates differ from client to client).
-    local slider = CreateFrame("Slider", nil, popup);
-    slider:SetOrientation("VERTICAL");
-    slider:SetSize(SCROLLBAR_WIDTH, TWM_SEARCH_VISIBLE_ROWS * ROW_HEIGHT);
-    slider:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -(PAD + 1), -(PAD + EDIT_HEIGHT + 4));
-    slider:SetValueStep(1);
-    if(slider.SetObeyStepOnDrag) then slider:SetObeyStepOnDrag(true); end
-    slider:SetMinMaxValues(0, 1);
-    slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8");
-    slider.thumb = slider:GetThumbTexture();
-    slider.thumb:SetSize(SCROLLBAR_WIDTH, 24);
-    slider.thumb:SetVertexColor(0.6, 0.6, 0.6, 0.9);
-    slider.track = slider:CreateTexture(nil, "BACKGROUND");
-    slider.track:SetAllPoints();
-    slider.track:SetColorTexture(1, 1, 1, 0.08);
-    slider:SetScript("OnValueChanged", function(self, value)
-        if(self.updating) then return; end
-        popup.offset = math.floor(value + 0.5);
-        ShowRows(popup);
-    end);
-    slider:Hide();
-    popup.slider = slider;
-
-    popup:EnableMouseWheel(true);
-    popup:SetScript("OnMouseWheel", function(self, delta)
-        Scroll(self, delta > 0 and -WHEEL_ROWS or WHEEL_ROWS);
-    end);
+    CreateNativeList(popup);
+    if(not popup.scrollBox) then CreateFallbackList(popup); end
 
     edit:SetScript("OnTextChanged", function() UpdateResults(popup); end);
     edit:SetScript("OnEscapePressed", function() popup:Hide(); end);

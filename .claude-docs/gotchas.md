@@ -1067,3 +1067,12 @@ the escape in each font on a scratch FontString (two widths, a straight line) an
 Any further text style in that tooltip needs its own measure (a name line that is `AddLine`d and given the title
 font with `SetFontObject` uses the title's, and the font is put back on `OnTooltipCleared`, or the next tooltip keeps it).
 An inline texture cannot be tinted or cropped in every client: the icon itself is a texture of ours over the blank.
+
+## `ScrollBox:ScrollToElementDataIndex` takes (index, alignment, offset, noInterpolation); scrolling "enters" rows under a still mouse
+
+The search list (`Search.lua`, `CreateNativeList`) is the game's `WowScrollBoxList`. `ScrollToElementDataIndex(dataIndex,
+alignment, offset, noInterpolation)`: the third argument is a number (a pixel offset), not the "no interpolation" flag --
+`true` there is an arithmetic error inside ScrollBox.lua, which showed only once the list had to scroll (the 16th row).
+Pass `ScrollBoxConstants.AlignNearest, 0, true`. Also: when the arrow keys scroll the list, rows move under a mouse that
+stands still and each new one fires `OnEnter`, which took the selection from the key. The rows' `OnEnter` therefore
+ignores an enter while the cursor is exactly where it was at the last key press (`popup.keyCursorX/Y`, set in `Move`).
