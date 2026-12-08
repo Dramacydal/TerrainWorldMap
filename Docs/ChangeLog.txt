@@ -1,7 +1,7 @@
 
 TerrainWorldMap ChangeLog
 ================
-2.6.0 (December 8, 2026)
+3.0.0 (December 8, 2026)
 ----------------------------
 - Added: search by name (the magnifier in the browser window's header): zones, capitals, landmarks, flight
   masters, dungeons, raids, battlegrounds and other maps, boat and zeppelin docks (up to 50 results, with a
