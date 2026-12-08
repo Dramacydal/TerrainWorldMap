@@ -28,6 +28,10 @@ nothing to your addon folder's size or your loading screens.
   continents only). An optional coordinates text in the footer shows yours
   and, while the mouse is over the map, those under the cursor after them. Opacity (always, or only while the mouse is away)
   and icon size are both adjustable.
+- **Search by name** — the magnifier button in the standalone window's
+  header finds zones, capitals, landmarks, flight masters, dungeons, raids,
+  battlegrounds and boat/zeppelin docks as you type (case doesn't matter);
+  a click on a result opens its map and centers it.
 - **Instance maps in the standalone window** — battlegrounds, dungeons,
   raids, scenarios and arenas, with their real layouts (WMO tiles). Show
   Terrain / Show WMO Layers toggles, a height cutoff slider and a WMO Tile

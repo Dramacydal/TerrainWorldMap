@@ -38,6 +38,7 @@ TaxiRoutes.lua
 Spline.lua
 FlightPaths.lua
 TerrainWorldMap.lua
+Search.lua
 WorldMapOverlay.lua
 WorldMapZoom.lua
 WorldMapButton.xml

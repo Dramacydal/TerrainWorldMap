@@ -2625,12 +2625,12 @@ end
 function TWM_LayoutHeader(frame)
     local lm = frame:GetName();
     local header, dropdown1, dropdown2 = _G[lm.."Header"], _G[lm.."DropDown"], _G[lm.."DropDown2"];
-    local jump = _G[lm.."PlayerJumpButton"];
+    local jump, search = _G[lm.."PlayerJumpButton"], _G[lm.."SearchButton"];
     local left, right = TWM_MeasureHeader(frame);
     local width = frame:GetWidth() - TWM_HEADER_SIDE_INSETS;
 
     -- Width each dropdown gets in one row, then in the first row alone.
-    local oneRowWidth = (width - left - right - jump:GetWidth() - 2 * TWM_HEADER_GAP) / 2;
+    local oneRowWidth = (width - left - right - jump:GetWidth() - search:GetWidth() - 3 * TWM_HEADER_GAP) / 2;
     local twoRows = oneRowWidth < TWM_HEADER_DROPDOWN_MIN_WIDTH;
     local dropdownWidth = math.max(TWM_HEADER_DROPDOWN_MIN_WIDTH, math.min(TWM_HEADER_DROPDOWN_WIDTH,
         twoRows and (width - left - right) or oneRowWidth));
@@ -5184,7 +5184,7 @@ end
 -- Whether the mouse is working with the window (not counting its options menu, see
 -- UpdateControlsFade).
 local function TWM_MouseWanted(self)
-    if(self:IsMouseOver() or self.isMoving) then return true; end
+    if(self:IsMouseOver() or self.isMoving or self.searchOpen) then return true; end
     -- A button held while the controls are visible (slider, resize, drag) keeps them.
     if((self.controlsAlpha or 1) > 0 and IsMouseButtonDown()) then return true; end
     local names = TWM_ControlNames(self);

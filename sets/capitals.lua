@@ -30,6 +30,16 @@ local function findByPoiAreas(map, areaID)
     return nil;
 end
 
+-- Where a capital is on `map` (Big coordinates), nil when it is not there. Also used by the
+-- search (Search.lua).
+function TWM_CapitalPosition(map, areaID)
+    local bigX, bigY = findByBox(map, areaID);
+    if(bigX == nil) then
+        bigX, bigY = findByPoiAreas(map, areaID);
+    end
+    return bigX, bigY;
+end
+
 function set.getpoints(name, map)
     -- Hardcoded capital-city AreaIDs (see mapdata_zones.lua's
     -- Twm_CapitalAreaIDs) positioned via their own Twm_mapareas box, or via
@@ -38,10 +48,7 @@ function set.getpoints(name, map)
     -- C_Map.GetAreaInfo, so it always matches the client's own current
     -- locale.
     for areaID, capitalName in pairs(Twm_CapitalAreaIDs) do
-        local bigX, bigY = findByBox(map, areaID);
-        if(bigX == nil) then
-            bigX, bigY = findByPoiAreas(map, areaID);
-        end
+        local bigX, bigY = TWM_CapitalPosition(map, areaID);
 
         if(bigX ~= nil) then
             local x,y = TWM_Big2Mini_Coord(bigX, bigY);

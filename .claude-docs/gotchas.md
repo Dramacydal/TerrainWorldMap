@@ -1033,3 +1033,14 @@ only runs on map change).
 Related, not a bug of ours: in this client (2.5.6) `UIDropDownMenuButton_OnClick` hides only the clicked list; upper
 levels stay until the autohide timer, so a click handler that must close a multi-level menu calls
 `CloseDropDownMenus()` itself (`TWM_PickMap`). Blizzard source: `interface/addons/blizzard_sharedxml/classic/uidropdownmenu.lua`.
+
+## `SetTexture(path, nil, nil, "TRILINEAR")` with a game icon (BLP) crashes the Mists client
+
+Mists Classic 5.5.4 (build 71317) dies with ACCESS_VIOLATION (read of 0xffffffffffffffff, inside WowClassic.exe, no Lua
+error) on `tex:SetTexture("Interface/Icons/INV_Misc_Spyglass_01", nil, nil, "TRILINEAR")`. The crash report's "Async
+Reading: FileData ID <n>" line names the file being read (look it up in the community listfile). Found with a test
+frame run from the chat, one step at a time: on `INV_Misc_Spyglass_01` a bare `SetTexture(path)` and
+`SetTexture(path, nil, nil, "NEAREST")` are fine and "TRILINEAR" crashes; `Spell_Misc_WarsongFocus` (blamed at first,
+it crashed with TRILINEAR in the addon) is fine with a bare `SetTexture(path)`. So it is the filter, not a bad file.
+The addon's own icons are TGAs and take both filters (sets/*.lua, Search.lua). A game icon (BLP): no filter argument,
+or NEAREST; never TRILINEAR. Not checked on the other clients.

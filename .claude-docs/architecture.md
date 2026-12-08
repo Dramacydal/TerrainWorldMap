@@ -786,3 +786,24 @@ slider is anchored to the left of the label while it is shown and to the Footer'
 keeps its width whichever part is shown (the layout does not move when the mouse enters the map). Off by default
 (Settings, Browser tab). Note: `TerrainWorldMap.lua` is near Lua's limit of 200 local variables in a chunk (about 179
 now): new helpers there are better made fields of `TWMFrameTemplate` or of a table.
+
+## Search by name (`Search.lua`)
+
+The magnifier button `TWMFrameSearchButton` (header, right of `TWMFramePlayerJumpButton`; `TWM_LayoutHeader` counts its
+width in the one-row dropdown width) calls `TWM_SearchToggle`, which builds the popup `TWMFrameSearchFrame` on first
+use: a child of the window in the DIALOG strata (not a Blizzard_Menu: a menu cannot keep an input field with the
+keyboard focus), an `InputBoxTemplate` EditBox and `TWM_SEARCH_MAX_RESULTS` (15) row buttons (marker icon + name).
+`frame.searchOpen` (set by the popup's OnShow/OnHide) keeps the controls and the window from fading
+(`TWM_MouseWanted`); the popup ignores the parent's alpha. It closes on Escape, a choice, the button, and a click
+elsewhere (`GLOBAL_MOUSE_DOWN`, registered under pcall: not in every client).
+
+The index (`TWM_SearchBuildIndex`) is rebuilt every time the popup opens, from the data the markers use, so the live
+names (`Twm_areadb`, `GetRealZoneText`, `TWM_ResolveLocaleName`) and the options (enemy flight masters, hidden maps) are
+current: capitals (`TWM_CapitalPosition`, shared with `sets/capitals.lua`), zones (`Twm_mapareas` box centers),
+landmarks (`Twm_poi_areas`; an AreaID is listed once: capital > zone > landmark), flight masters, dungeon/raid
+entrances (`Twm_instances`; a dungeon or raid without one is listed as its map, as are scenarios, battlegrounds and
+arenas: `MAP_LISTS`), and a dock per transport route (named with `TWM_TransportRouteText`). Graveyards have no name and
+are not searched. `TWM_SearchFind` matches the query as a substring of the entry's lower-cased name (`string.lower`
+handles Cyrillic and Latin-1 in this client, checked in game with ruRU; accents are not stripped: "u" does not find
+"ü") and orders by how well it matches (equal, prefix, word start, inside), then kind, then name. A choice (`GoTo`): stops tracking, `SetMap` if the map differs, `CenterOnBig` (the zoom stays); a map
+entry is opened with `SelectMap`.

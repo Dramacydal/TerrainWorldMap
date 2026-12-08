@@ -232,6 +232,54 @@
 							</OnLeave>
 						</Scripts>
 					</Button>
+					<!-- Search by name (Search.lua). -->
+					<Button name="TWMFrameSearchButton" inherits="TWMHeaderIconButtonTemplate">
+						<Size>
+							<AbsDimension x="20" y="20"/>
+						</Size>
+						<Anchors>
+							<Anchor point="LEFT" relativeTo="TWMFramePlayerJumpButton" relativePoint="RIGHT">
+								<Offset>
+									<AbsDimension x="4" y="0"/>
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<NormalTexture file="Interface\Icons\INV_Misc_Spyglass_03">
+							<TexCoords left="0.07" right="0.93" top="0.07" bottom="0.93"/>
+						</NormalTexture>
+						<PushedTexture file="Interface\Icons\INV_Misc_Spyglass_03">
+							<TexCoords left="0.07" right="0.93" top="0.07" bottom="0.93"/>
+							<Anchors>
+								<Anchor point="TOPLEFT">
+									<Offset>
+										<AbsDimension x="1" y="-1"/>
+									</Offset>
+								</Anchor>
+								<Anchor point="BOTTOMRIGHT">
+									<Offset>
+										<AbsDimension x="1" y="-1"/>
+									</Offset>
+								</Anchor>
+							</Anchors>
+						</PushedTexture>
+						<Scripts>
+							<OnLoad>
+								TWM_HeaderIconButton_OnLoad(self);
+							</OnLoad>
+							<OnClick>
+								TWM_SearchToggle(self);
+							</OnClick>
+							<OnEnter>
+								GameTooltip:SetOwner(self, "ANCHOR_BOTTOM");
+								GameTooltip:SetText(TWM_SEARCH);
+								GameTooltip:AddLine(TWM_TOOLTIP_SEARCH, 1, 1, 1, true);
+								GameTooltip:Show();
+							</OnEnter>
+							<OnLeave>
+								GameTooltip:Hide();
+							</OnLeave>
+						</Scripts>
+					</Button>
 				</Frames>
 				<Scripts>
 					<OnLoad>
@@ -356,10 +404,10 @@
 				</Offset>
 			</Anchor>
 		</Anchors>
-		<NormalTexture file="Interface\Icons\INV_Misc_Spyglass_02">
+		<NormalTexture file="Interface\Icons\INV_Misc_Spyglass_01">
 			<TexCoords left="0.07" right="0.93" top="0.07" bottom="0.93"/>
 		</NormalTexture>
-		<PushedTexture file="Interface\Icons\INV_Misc_Spyglass_02">
+		<PushedTexture file="Interface\Icons\INV_Misc_Spyglass_01">
 			<TexCoords left="0.07" right="0.93" top="0.07" bottom="0.93"/>
 			<Anchors>
 				<Anchor point="TOPLEFT">
