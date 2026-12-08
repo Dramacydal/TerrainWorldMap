@@ -144,6 +144,34 @@ function TWMPoints_RegisterSet(set)
     sets[set.name] = set;
 end
 
+-- Makes the points of TWMFrame again (for a set whose points follow something that changes, like the
+-- TomTom waypoints or the corpse): once however many calls come in a row, and a closed window does
+-- it when it is opened next.
+local refreshQueued, refreshDue, refreshHooked;
+
+function TWMPoints_RefreshLater()
+    if(refreshQueued) then return; end
+    refreshQueued = true;
+    C_Timer.After(0, function()
+        refreshQueued = false;
+        if(not TWMFrame) then return; end
+        if(not refreshHooked) then
+            refreshHooked = true;
+            TWMFrame:HookScript("OnShow", function()
+                if(refreshDue) then
+                    refreshDue = false;
+                    TWMPoints_ForceUpdate(TWMFrame);
+                end
+            end);
+        end
+        if(TWMFrame:IsShown()) then
+            TWMPoints_ForceUpdate(TWMFrame);
+        else
+            refreshDue = true;
+        end
+    end);
+end
+
 function TWMPoints_RegisterFrame(a)
     frames[a] = 0;
 end

@@ -3,6 +3,10 @@ TerrainWorldMap ChangeLog
 ================
 2.5.1 (December 8, 2026)
 ----------------------------
+- Added: "Show coordinates" option (off by default). A text at the right end of the browser window's
+  footer shows your coordinates in the zone you are in and, while the mouse is over the map, right after
+  them the coordinates under the cursor (in gold). It is hidden when the window is too narrow for it.
+- Added: your corpse is marked on the browser map (a skull) while you run back to it as a ghost.
 - Added: boat and zeppelin docks on the browser map, with a boat or a zeppelin
   icon. Hovering over one draws its route in light blue, with an arrowhead showing which way the
   transport goes, clicking it goes to the other end of the route. Can be switched off with "Show Transports" (gear menu and settings).

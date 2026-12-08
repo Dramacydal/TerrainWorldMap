@@ -2647,13 +2647,16 @@ function TWM_LayoutHeader(frame)
         end
         header:SetHeight(TWM_HEADER_ROW_HEIGHT + (twoRows and TWM_HEADER_SECOND_ROW_HEIGHT or 0));
     end
+
+    frame:LayoutCoords(); -- the coordinates in the footer: the room they have follows the width
 end
 
 -- The smallest window width that keeps the header and the footer's visible
 -- controls from overlapping; the resize bounds follow what is shown.
 TWM_FRAME_MIN_HEIGHT = 180;
 
-local function TWM_FooterMinWidth(frame)
+-- The width of the footer's left part: the zoom button and the visible checkboxes with their labels.
+local function TWM_FooterLeftWidth(frame)
     local lm = frame:GetName();
     local need = 2 + _G[lm.."ZoomButton"]:GetWidth();
     local offset = 4;
@@ -2664,6 +2667,32 @@ local function TWM_FooterMinWidth(frame)
             offset = TWM_FOOTER_CHECK_GAP;
         end
     end
+    return need;
+end
+
+-- The coordinates (option ShowCoordinates): a text at the footer's right end, clear of the resize grip
+-- like the height slider, which then sits left of it. Wide enough for two pairs, the player's and the
+-- cursor's ("99.9, 99.9  99.9, 99.9"); with room for one only the player's is shown, with room for none
+-- nothing (TWMFrameTemplate:LayoutCoords). They do not widen the window's least width.
+local TWM_COORDS_WIDTH = 130;
+local TWM_COORDS_PAIR_WIDTH = 68;
+local TWM_COORDS_INTERVAL = 0.05;
+
+local function TWM_CoordsLabel(frame)
+    local label = frame.coordsLabel;
+    if(not label) then
+        local lm = frame:GetName();
+        label = _G[lm.."Footer"]:CreateFontString(lm.."CoordsText", "OVERLAY", "GameFontHighlightSmall");
+        label:SetJustifyH("RIGHT");
+        label:SetPoint("RIGHT", _G[lm.."Footer"], "RIGHT", -24, 0);
+        frame.coordsLabel = label;
+    end
+    return label;
+end
+
+local function TWM_FooterMinWidth(frame)
+    local lm = frame:GetName();
+    local need = TWM_FooterLeftWidth(frame);
     local slider = _G[lm.."WMOOverlayHeightSlider"];
     if(slider and slider:IsShown()) then
         -- The slider sits at the strip's right end, clear of the resize grip.
@@ -2680,6 +2709,7 @@ function TWM_UpdateMinSize(frame)
     if(frame:GetWidth() < minWidth) then
         frame:SetWidth(minWidth);
     end
+    frame:LayoutCoords(); -- what is shown in the footer has changed: so has the room of the coordinates
 end
 
 -- Shows the "Show Terrain"/"Show WMO Layers" checkbox pair -- always
@@ -3045,7 +3075,7 @@ function TWM_BigToUiMapPosition(map, bigx, bigy)
     local nx, ny;
     if(box) then nx, ny = Normalized(box); end
     if(not nx) then
-        uiMapID, box = Twm_ContinentMapID[map], areas[0];
+        uiMapID, box = TWM_GetTopLevelMapUiMapID(map), areas[0];
         if(not (uiMapID and box)) then return nil; end
         nx, ny = Normalized(box);
         if(not nx) then return nil; end
@@ -5215,8 +5245,82 @@ function TWMFrameTemplate:UpdateControlsFade(elapsed)
     end
 end
 
+-- The player's position in the zone they are in, as "x, y" in percent; nil where the game gives none (an
+-- instance) or hides it (a secret value).
+local function TWM_PlayerCoordsText()
+    local mapID = C_Map.GetBestMapForUnit("player");
+    local position = mapID and C_Map.GetPlayerMapPosition(mapID, "player");
+    if(not position) then return nil; end
+    local x, y = position:GetXY();
+    if(issecretvalue and (issecretvalue(x) or issecretvalue(y))) then return nil; end
+    return format("%.1f, %.1f", x * 100, y * 100);
+end
+
+-- The room the coordinates have in the footer (option ShowCoordinates): after the left part (zoom button,
+-- checkboxes), the height slider and the resize grip. Room for the two pairs, for one, or for none; the
+-- text is shown accordingly (UpdateCoords). The height slider sits left of the text while it is shown.
+function TWMFrameTemplate:LayoutCoords()
+    local lm = self:GetName();
+    local label = TWM_CoordsLabel(self);
+    local slider = _G[lm.."WMOOverlayHeightSlider"];
+
+    local count = 0;
+    if(TWMOption and TWMOption.ShowCoordinates) then
+        local room = self:GetWidth() - TWM_HEADER_SIDE_INSETS - 24 - TWM_FooterLeftWidth(self) - TWM_FOOTER_CHECK_GAP
+            - ((slider and slider:IsShown()) and (slider:GetWidth() + TWM_FOOTER_CHECK_GAP) or 0);
+        count = (room >= TWM_COORDS_WIDTH and 2) or (room >= TWM_COORDS_PAIR_WIDTH and 1) or 0;
+    end
+    self.coordsPairs = count;
+    self.coordsText = nil;
+    label:SetShown(count > 0);
+    label:SetWidth(count == 2 and TWM_COORDS_WIDTH or TWM_COORDS_PAIR_WIDTH);
+
+    if(slider) then
+        slider:ClearAllPoints();
+        if(count > 0) then
+            slider:SetPoint("RIGHT", label, "LEFT", -TWM_FOOTER_CHECK_GAP, 0);
+        else
+            slider:SetPoint("RIGHT", _G[lm.."Footer"], "RIGHT", -24, 0);
+        end
+    end
+end
+
+-- The coordinates in the footer (option ShowCoordinates): the player's, in white, and, with the mouse
+-- over the map, right after them those under the cursor, in gold (in the zone there: the same numbers
+-- a zone's own map gives). With room for one pair only the player's (the cursor's where there are none
+-- of the player's). Redone 20 times a second.
+function TWMFrameTemplate:UpdateCoords(elapsed)
+    local count = self.coordsPairs or 0;
+    if(count == 0 or not (TWMOption and TWMOption.ShowCoordinates)) then return; end
+    self.coordsElapsed = (self.coordsElapsed or 0) + elapsed;
+    if(self.coordsElapsed < TWM_COORDS_INTERVAL) then return; end
+    self.coordsElapsed = 0;
+
+    local player = TWM_PlayerCoordsText();
+    local text = player or "";
+    local view = _G[self:GetName().."ViewFrame"];
+    if(view:IsMouseOver() and (count == 2 or not player)) then
+        local bx, by = TWM_CursorBigCoords(view);
+        local _, nx, ny = TWM_BigToUiMapPosition(self.opt.Map, bx, by);
+        if(nx) then
+            text = text .. (text ~= "" and "  " or "") .. format("|cffffd100%.1f, %.1f|r", nx * 100, ny * 100);
+        end
+    end
+
+    if(self.coordsText ~= text) then
+        self.coordsText = text;
+        TWM_CoordsLabel(self):SetText(text);
+    end
+end
+
+-- The option was switched.
+function TWM_RefreshCoordinates(frame)
+    frame:LayoutCoords();
+end
+
 function TWMFrameTemplate:OnUpdate(elapsed)
     self:UpdateControlsFade(elapsed);
+    self:UpdateCoords(elapsed);
 
     self.update_time = self.update_time + elapsed;
 

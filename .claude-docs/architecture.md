@@ -721,8 +721,8 @@ paths with stops that are no flight between flight points, 22 pass, 14 after the
 none of those, nor `Test SP1`/`Programmer Isle` or `Development Land`, come in.
 `skipTransportPaths` in `skip_lists.js` drops a path found in game to be a replaced, test or unused one. Height tells a boat from a zeppelin (`TaxiPathNode.Loc_2`: 0 on the water, 50+ in
 the air; `kind = "boat"|"zeppelin"` in the data, `TRANSPORT_AIR_MIN_HEIGHT`) and the marker's icon follows it
-(`images/Icons/Icon-Boat.tga`, 32x32 pixel icon drawn `NEAREST`, and `Icon-Zeppelin.tga`, 64x64 drawn smooth:
-shrunk to the marker's size the unsmoothed one would be rough). The route is cut where the node's continent changes and after a teleport node
+(`images/Icons/Icon-Boat.tga` and `Icon-Zeppelin.tga`, both 64x64 and drawn smooth, `TRILINEAR`: shrunk to the
+marker's size with the `NEAREST` of the 32x32 pixel icons they would be rough). The route is cut where the node's continent changes and after a teleport node
 (TaxiPathNode flag 1: the transport jumps to the next node, also on one continent, as the Undercity -
 Grom'gol zeppelin does; joining them drew a line across the whole continent) into `segments`. A loop on one
 continent has its first 1-3 nodes again at its end (Moa'ki - Unu'pe: nodes 26-28 = 0-2, the spline of the
@@ -748,3 +748,41 @@ in gold and a grey "Click: go to the destination", `TWM_TOOLTIP_CLICK_GO_TO_DEST
 `legendhintall = true` makes `TWMPoints_UpdateTooltip` give every one of them its route line (otherwise a
 set's hint is given for the first point that has one only). All four flavors' data files have the table (a
 flavor generated before it was added has none and no docks).
+
+## Corpse marker (`sets/corpse.lua`)
+
+While the player has a corpse (a ghost's run back to it) a marker shows where it lies, on the continent or
+battleground the window shows. The call is `C_DeathInfo.GetCorpseMapPosition(uiMapID)` of the game's own world
+map (`DeathMapDataProvider.lua`, the same in all four flavors' UI): it is given the map shown
+(`TWM_GetTopLevelMapUiMapID`) and returns a position on it or nil, which the map's box
+(`Twm_mapareas[map][0]`) turns into Big coordinates, as the player's own position is. Nothing is shown inside
+an instance map (no uiMapID of ours). The points are made again by `TWMPoints_RefreshLater` (`Points.lua`, also
+used by the TomTom waypoints: once per frame, a closed window does it on opening) on `PLAYER_DEAD`/`PLAYER_ALIVE`/
+`PLAYER_UNGHOST`/`PLAYER_ENTERING_WORLD`/`CORPSE_POSITION_UPDATE` (registered only where the client has the event).
+The icon `images/Icons/Icon-Corpse.tga` (32x32) is the skull of the game's own `skull_bones-icon` atlas entry
+(`Interface\Widgets\WorldStateUITextures.blp`), cut to its content; the tooltip is the game's `CORPSE_RED`. The
+marker is above every other one and has no toggle (it only exists while there is a corpse).
+
+## Coordinates in the footer (option `ShowCoordinates`)
+
+A text at the right end of the footer (`<name>CoordsText`, a FontString of the Footer made on first use by
+`TWM_CoordsLabel`, right-justified, 24 px from the Footer's right edge to clear the resize grip). It shows the
+player's position in the zone they are in, white (`TWM_PlayerCoordsText`: `C_Map.GetBestMapForUnit` +
+`GetPlayerMapPosition`; nil where the game gives none, e.g. in an instance, and for a secret value), and, while the
+mouse is over the map (`ViewFrame:IsMouseOver()`, not an OnEnter flag: the markers over the map take the mouse and
+would make it flicker), right after it the point under the cursor in gold (a colour escape in the same string):
+`TWM_CursorBigCoords` -> `TWM_BigToUiMapPosition` (the zone there and the point on its own map in percent, the same
+numbers a zone's own map gives; nothing where there is no such map). `TWMFrameTemplate:UpdateCoords` runs from
+`OnUpdate` 20 times a second (`TWM_COORDS_INTERVAL`) and sets the text only when it changed (`self.coordsText`).
+
+The room is worked out by `TWMFrameTemplate:LayoutCoords` (called from `TWM_LayoutHeader`, i.e. on every resize,
+from `TWM_UpdateMinSize`, i.e. when the footer's checkboxes or the WMO height slider appear or go, and by
+`TWM_RefreshCoordinates` when the option is switched): the window's width less the footer's left part (zoom button
+and visible checkboxes: `TWM_FooterLeftWidth`), the height slider if shown and the grip. Room for two pairs
+(`TWM_COORDS_WIDTH`, 130): both; for one (`TWM_COORDS_PAIR_WIDTH`, 68): the player's only (the cursor's where there
+are none of the player's, so a ghost in an instance still sees the cursor); less: the label is hidden
+(`self.coordsPairs` = 2/1/0). So the text never widens the window's least width, it is hidden instead. The WMO height
+slider is anchored to the left of the label while it is shown and to the Footer's right edge otherwise. The label
+keeps its width whichever part is shown (the layout does not move when the mouse enters the map). Off by default
+(Settings, Browser tab). Note: `TerrainWorldMap.lua` is near Lua's limit of 200 local variables in a chunk (about 179
+now): new helpers there are better made fields of `TWMFrameTemplate` or of a table.

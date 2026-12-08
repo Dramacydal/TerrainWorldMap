@@ -25,24 +25,10 @@ local function WorldMapSettings()
     return TomTom.db and TomTom.db.profile and TomTom.db.profile.worldmap;
 end
 
--- The points of the window are made again, once for any number of changes in a row; a window
--- that is closed does it when it opens.
-local refreshQueued, refreshDue;
-
-local function Refresh()
-    refreshQueued = false;
-    if(not TWMFrame) then return; end
-    if(TWMFrame:IsShown()) then
-        TWMPoints_ForceUpdate(TWMFrame);
-    else
-        refreshDue = true;
-    end
-end
-
+-- The points of the window are made again, once for any number of changes in a row (a closed
+-- window does it when it opens).
 function TWM_TomTom_Refresh()
-    if(refreshQueued) then return; end
-    refreshQueued = true;
-    C_Timer.After(0, Refresh);
+    TWMPoints_RefreshLater();
 end
 
 --
@@ -278,11 +264,5 @@ loginFrame:SetScript("OnEvent", function(self)
 
     HookTomTom();
     HookViewFrame();
-    TWMFrame:HookScript("OnShow", function()
-        if(refreshDue) then
-            refreshDue = false;
-            TWMPoints_ForceUpdate(TWMFrame);
-        end
-    end);
     TWM_TomTom_Refresh();
 end);

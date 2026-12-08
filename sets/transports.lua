@@ -15,9 +15,8 @@ function set.getpoints(name, map)
     end
 end
 
--- The icon of a route's kind (TaxiRoutes.lua): the boat is a 32x32 pixel icon like the other markers,
--- drawn without smoothing; the zeppelin is 64x64, drawn smooth (shrunk to the marker's few pixels
--- the unsmoothed one would be rough).
+-- The icon of a route's kind (TaxiRoutes.lua): both are 64x64, drawn smooth (shrunk to the marker's
+-- few pixels with NEAREST, like the 32x32 pixel icons of the other markers, they would be rough).
 local ICON_PATH = "Interface\\AddOns\\TerrainWorldMap\\images\\Icons\\Icon-";
 
 function set.setuppoint(point, env, dat)
@@ -38,7 +37,7 @@ function set.setuppoint(point, env, dat)
     if(route and route.kind == "zeppelin") then
         bg:SetTexture(ICON_PATH .. "Zeppelin", nil, nil, "TRILINEAR");
     else
-        bg:SetTexture(ICON_PATH .. "Boat", nil, nil, "NEAREST");
+        bg:SetTexture(ICON_PATH .. "Boat", nil, nil, "TRILINEAR");
     end
     bg:SetTexCoord(0, 1, 0, 1);
     bg:SetVertexColor(1, 1, 1, 1);

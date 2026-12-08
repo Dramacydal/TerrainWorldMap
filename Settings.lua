@@ -197,6 +197,13 @@ AddCheckbox(browserTab, "AutoHideControls", TWM_OPTIONS_AUTOHIDE_CONTROLS, TWM_T
     GlobalOptionGetter("AutoHideControls", true),
     function(value) TWMOption.AutoHideControls = value; end);
 
+AddCheckbox(browserTab, "ShowCoordinates", TWM_OPTIONS_SHOW_COORDINATES, TWM_TOOLTIP_OPT_SHOWCOORDINATES, false,
+    GlobalOptionGetter("ShowCoordinates", false),
+    function(value)
+        TWMOption.ShowCoordinates = value;
+        if(TWMFrame) then TWM_RefreshCoordinates(TWMFrame); end
+    end);
+
 AddSlider(browserTab, "Alpha", TWM_OPTIONS_ALPHA, TWM_TOOLTIP_OPT_ALPHA, TWM_FRAME_OPTION_DEFAULTS.Alpha,
     TWM_FRAME_ALPHA_MIN, TWM_FRAME_ALPHA_MAX, TWM_FRAME_ALPHA_STEP, 2,
     function()

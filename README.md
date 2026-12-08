@@ -25,7 +25,8 @@ nothing to your addon folder's size or your loading screens.
   the window under a semi-transparent header (map selectors, Goto Player,
   options) and footer (zoom, terrain/WMO toggles). Jump to any zone or to
   your own position, or turn on follow mode (Shift+Click Goto Player,
-  continents only). Opacity (always, or only while the mouse is away)
+  continents only). An optional coordinates text in the footer shows yours
+  and, while the mouse is over the map, those under the cursor after them. Opacity (always, or only while the mouse is away)
   and icon size are both adjustable.
 - **Instance maps in the standalone window** — battlegrounds, dungeons,
   raids, scenarios and arenas, with their real layouts (WMO tiles). Show
@@ -64,7 +65,8 @@ nothing to your addon folder's size or your loading screens.
   can further curve a hovered flight master's own routes. The flight you
   are on is drawn in gold, the whole route with all its stops.
 - **Player/party/raid tracking** on the map, with class-colored names and
-  class icons in the tooltips.
+  class icons in the tooltips. Your corpse is marked (a skull) while you run
+  back to it as a ghost.
 - **Minimap button** and a **World Map button**, both with a right-click menu.
 - **Native settings panel** (Esc → Options → AddOns → TerrainWorldMap).
 - Covers whichever continents the running client's flavor data has been
