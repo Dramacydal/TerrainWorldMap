@@ -2982,6 +2982,77 @@ function TWM_GetUnitContinentPosition(u)
     return continent, (cx1-bigx)/(cx1-cx2), (cy1-bigy)/(cy1-cy2);
 end
 
+-- A point (normalized x, y) on the map `uiMapID` as the continent key and Big coordinates, plus
+-- the box of the map it was converted through; nil when the map is none of ours. A map that is
+-- not a known zone or continent is taken as part of the continent above it, unless `strict`
+-- (an instance or a sub-zone map has coordinates of its own that no box of ours fits).
+function TWM_UiMapPositionToBig(uiMapID, nx, ny, strict)
+    local continent, box;
+    local known = Twm_UiMapID2Zone[uiMapID];
+    if(known) then
+        continent = known[1];
+        box = Twm_mapareas[continent] and Twm_mapareas[continent][known[2]];
+    else
+        if(strict) then
+            continent = TWM_ContinentByMapID[uiMapID];
+        else
+            continent = TWM_GetContinentForMapID(uiMapID);
+        end
+        box = continent and Twm_mapareas[continent] and Twm_mapareas[continent][0];
+    end
+    if(not box) then return nil; end
+    return continent, -nx * (box[1] - box[2]) + box[1], -ny * (box[3] - box[4]) + box[3], box;
+end
+
+-- Twm_UiMapID2Zone the other way round: [continent][areaID] = uiMapID (the lowest ID when
+-- several maps stand for one zone).
+local zoneUiMapIDs;
+local function TWM_GetZoneUiMapID(continent, areaID)
+    if(not zoneUiMapIDs) then
+        zoneUiMapIDs = {};
+        for uiMapID, zone in pairs(Twm_UiMapID2Zone) do
+            local byArea = zoneUiMapIDs[zone[1]];
+            if(not byArea) then
+                byArea = {};
+                zoneUiMapIDs[zone[1]] = byArea;
+            end
+            if(not byArea[zone[2]] or uiMapID < byArea[zone[2]]) then
+                byArea[zone[2]] = uiMapID;
+            end
+        end
+    end
+    local byArea = zoneUiMapIDs[continent];
+    return byArea and byArea[areaID];
+end
+
+-- The reverse of TWM_UiMapPositionToBig: the map of the zone under a Big-coordinate point of the
+-- continent `map` (the continent's own map where there is no zone) and the point on it
+-- (normalized x, y); nil when the point is outside the map.
+function TWM_BigToUiMapPosition(map, bigx, bigy)
+    local areas = Twm_mapareas[map];
+    if(not areas) then return nil; end
+
+    local mx, my = TWM_Big2Mini_Coord(bigx, bigy);
+    local areaID = TWM_FindZoneAtBigCoord(map, bigx, bigy, format("%.2dx%.2d", math.floor(mx), math.floor(my)));
+    local uiMapID = areaID and TWM_GetZoneUiMapID(map, areaID);
+    local box = uiMapID and areas[areaID];
+
+    -- A zone's tile can lie partly outside the zone's own box.
+    local function Normalized(b)
+        local nx, ny = (b[1] - bigx) / (b[1] - b[2]), (b[3] - bigy) / (b[3] - b[4]);
+        if(nx >= 0 and nx <= 1 and ny >= 0 and ny <= 1) then return nx, ny; end
+    end
+    local nx, ny;
+    if(box) then nx, ny = Normalized(box); end
+    if(not nx) then
+        uiMapID, box = Twm_ContinentMapID[map], areas[0];
+        if(not (uiMapID and box)) then return nil; end
+        nx, ny = Normalized(box);
+        if(not nx) then return nil; end
+    end
+    return uiMapID, nx, ny;
+end
+
 TWMFrameTemplate = {};
 
 function TWMFrame_Bootstrap(self, frame)
@@ -5234,7 +5305,10 @@ function TWMTooltipTemplate:GetNext()
 
     f.Icon = f:CreateTexture(nil, "OVERLAY");
     f.Icon:SetPoint("TOPLEFT", f);
-    
+    -- The text is anchored to the icon: without a size the icon has no rect and the text is not
+    -- drawn (a hint row, which no legend function sizes). The legend functions resize it.
+    f.Icon:SetSize(16, 16);
+
     f.Foreground = f:CreateFontString(nil, "ARTWORK");
     f.Foreground:SetFontObject(GameFontHighlight);
     f.Foreground:SetTextColor(0, 0, 0);

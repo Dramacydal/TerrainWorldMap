@@ -35,6 +35,8 @@ Currently supports **WoW: Forever**, **Classic Era (Vanilla)**, **Classic Annive
 
 - **Leatrix Maps** — click a dungeon or raid icon that Leatrix Maps puts on the World Map to open that instance's map in the standalone window. Can be switched off in the "Integrations" settings tab, which appears only when Leatrix Maps is installed and enabled.
 
+- **TomTom** — the TomTom waypoints are shown in the standalone window and work as on the World Map: a right click on a waypoint opens its TomTom menu, and TomTom's modifier (Alt by default) with a right click on the map creates a waypoint. On by default; can be switched off in the "Integrations" settings tab, which appears only when TomTom is installed and enabled.
+
 ## Supported clients
 
 - **WoW: Forever**

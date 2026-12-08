@@ -4,6 +4,17 @@ tags: [memory/repo, gotcha]
 
 # Gotchas
 
+## A tooltip row whose Icon has no size does not draw its text (the hint row was invisible)
+
+Symptom: a marker's tooltip had the right box (wide enough, a second row) but the hint line under the
+legend (`set.legendhint`, e.g. the TomTom waypoint's "Zone (x, y)") was blank, sometimes. Everything
+reported fine: row shown, `IsVisible`, alpha 1, the text set, `GetStringWidth` right. The row's `Text` is
+anchored to the row's `Icon`; a texture with only a `TOPLEFT` point and no size has no rect, so the text
+anchored to it is not drawn (but still measured). Legend rows are sized by their set's `setuplegend`; a
+hint row is taken from the pool by `TWMPoints_UpdateTooltip` and sized by nobody, so it worked only when the
+pooled row had been a legend row before. Fix: `TWMTooltipTemplate:GetNext` sizes the Icon when it creates the row.
+Anything anchored to a region needs that region to have a size.
+
 ## Zoom levels appended during the map opening taint it: "Interface action failed ... SetPassThroughButtons()"
 
 Symptom: opening the World Map (M) in combat prints "Interface action failed because of an AddOn ...

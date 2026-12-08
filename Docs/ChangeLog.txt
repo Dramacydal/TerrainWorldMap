@@ -3,6 +3,10 @@ TerrainWorldMap ChangeLog
 ================
 2.5.1 (December 8, 2026)
 ----------------------------
+- Added: TomTom integration. The TomTom waypoints are shown on the browser map and work as on the
+  World Map: a right click on a waypoint opens its TomTom menu, and TomTom's modifier (Alt by
+  default) with a right click on the map creates a waypoint. On by default, can be switched off in
+  the "Integrations" settings tab (shown only when TomTom is installed and enabled).
 - Added: "Opacity mode" option for the browser window: always (as before) or only
   when the mouse is away, so the window is opaque while you work with it and fades out when
   the mouse leaves. The opacity slider is now also in the menu of the gear button.

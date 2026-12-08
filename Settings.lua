@@ -332,7 +332,8 @@ browserTab.layout:AddInitializer(CreateSettingsButtonInitializer(
 --
 -- "Integrations" tab: other addons TerrainWorldMap works with (integrations/).
 -- Exists only when one of them is loaded, i.e. installed and enabled: that is
--- known only once every addon has loaded, hence PLAYER_LOGIN.
+-- known only once every addon has loaded, hence PLAYER_LOGIN. Each addon has its
+-- own section, there only when that addon is loaded.
 --
 
 local function AddOnLoaded(name)
@@ -343,15 +344,29 @@ local integrationsFrame = CreateFrame("Frame");
 integrationsFrame:RegisterEvent("PLAYER_LOGIN");
 integrationsFrame:SetScript("OnEvent", function(self)
     self:UnregisterAllEvents();
-    if(not AddOnLoaded("Leatrix_Maps")) then return; end
+    local leatrix, tomtom = AddOnLoaded("Leatrix_Maps"), AddOnLoaded("TomTom");
+    if(not (leatrix or tomtom)) then return; end
 
     local integrationsTab = CreateTab(TWM_OPTIONS_TAB_INTEGRATIONS, mainTab);
 
-    AddHeader(integrationsTab, "Leatrix Maps");
+    if(leatrix) then
+        AddHeader(integrationsTab, "Leatrix Maps");
 
-    AddCheckbox(integrationsTab, "LeatrixMapsClick", TWM_OPTIONS_LEATRIXMAPS_CLICK, TWM_TOOLTIP_OPT_LEATRIXMAPSCLICK, true,
-        GlobalOptionGetter("LeatrixMapsClick", true),
-        function(value) TWMOption.LeatrixMapsClick = value; end);
+        AddCheckbox(integrationsTab, "LeatrixMapsClick", TWM_OPTIONS_LEATRIXMAPS_CLICK, TWM_TOOLTIP_OPT_LEATRIXMAPSCLICK, true,
+            GlobalOptionGetter("LeatrixMapsClick", true),
+            function(value) TWMOption.LeatrixMapsClick = value; end);
+    end
+
+    if(tomtom) then
+        AddHeader(integrationsTab, "TomTom");
+
+        AddCheckbox(integrationsTab, "TomTomWaypoints", TWM_OPTIONS_TOMTOM_WAYPOINTS, TWM_TOOLTIP_OPT_TOMTOMWAYPOINTS, true,
+            GlobalOptionGetter("TomTomWaypoints", true),
+            function(value)
+                TWMOption.TomTomWaypoints = value;
+                TWM_TomTom_Refresh();
+            end);
+    end
 end);
 
 -- The panel's own "Defaults" button offers to reset every interface setting of

@@ -46,4 +46,5 @@ TerrainWorldMap.xml
 Settings.lua
 TerrainWorldMapButton.lua
 integrations\LeatrixMaps.lua
+integrations\TomTom.lua
 sets\index.xml

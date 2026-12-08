@@ -675,3 +675,34 @@ position. An instance an icon matched by name (the first two tiers) belongs to
 that icon: other icons of the map do not take it by position. Without that, the
 Frozen Halls icon, which stands next to Icecrown Citadel's, got the Citadel into
 its list.
+
+## TomTom integration (`integrations/TomTom.lua`)
+
+The TomTom waypoints are a point set (`tomtom`, registered always, empty without TomTom or with
+`TWMOption.TomTomWaypoints` off). TomTom's own pins are private, so what it has active is followed with
+`hooksecurefunc` on its public `SetWaypoint`/`ClearWaypoint`/`HideWaypoint`/`ShowWaypoint` (its README
+names them as the hook points), installed at `PLAYER_LOGIN` (TomTom sets its saved waypoints at its own,
+later one; the ones set before the hooks are read from `TomTom.waypoints`). A uid is
+`{uiMapID, x, y, title = ..., callbacks = ...}`; only those on a zone or continent map of ours are shown
+(`TWM_UiMapPositionToBig` with `strict`: a map that is neither would be taken as part of the continent above
+it, wrong for an instance or a city's sub-map). Every change makes the window's points again, once per frame
+(`TWM_TomTom_Refresh`; a closed window does it when it opens). The marker uses TomTom's icon and size
+(`worldmap.theme`, `default_iconsize`, the waypoint's own `worldmap_icon`/`worldmap_icon_size`); a change of
+those two in TomTom's settings is caught through its `TOMTOM_SETTING_CHANGED` message (private, not in its
+README, so it is registered only when `RegisterMessage` exists and a rename only costs the instant update:
+the icons then change at the next layout).
+
+The tooltip is TomTom's own: its `callbacks.world.tooltip_show` is called with a small object that collects
+`SetText`/`AddLine` (other calls ignored), the first line is the legend row (with the icon) and the rest are
+`legendhint` rows, so text, order and colors are TomTom's (and follow its "mouseover tooltips" setting); the
+distance is as of the moment the tooltip is built, it is not updated while it stays (`tooltip_update` is not
+used). `legendhint` may return a list of lines (a string is one gold row, as before).
+
+Clicks follow TomTom's own pin: a right click without moving calls the waypoint's `callbacks.world.onclick`
+(`set.onrightclick`, new in `Points.lua`; the point is the menu's owner), the left button does nothing.
+A right click without moving on the ViewFrame itself (`HookScript` on its mouse scripts) with TomTom's
+`worldmap.create_modifier` (exactly those modifiers) and `worldmap.clickcreate` on adds a waypoint:
+`TWM_CursorBigCoords` -> `TWM_BigToUiMapPosition` (the zone under the cursor by the tile's area, else the
+continent's own map) -> `TomTom:AddWaypoint`. Markers on the map take the click first, so it does not
+create a waypoint over one, as on the World Map. The setting is in the "Integrations" tab, which has a
+section per addon that is loaded.

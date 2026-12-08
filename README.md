@@ -41,6 +41,12 @@ nothing to your addon folder's size or your loading screens.
   Time, ...) shows a list of them to pick from. Can be switched off in
   the "Integrations" settings tab, which appears only when Leatrix Maps is
   installed and enabled.
+- **TomTom** — the TomTom waypoints are shown on the standalone window's
+  map and work as on the World Map: a right click on a waypoint opens its
+  TomTom menu, and TomTom's modifier (Alt by default) with a right click on
+  the map creates a waypoint. On by default; can be switched off in the
+  "Integrations" settings tab, which appears only when TomTom is installed
+  and enabled.
 - **Map markers**, each independently toggleable (gear menu) — shown by
   default: Landmarks (named points of interest), Graveyards, Capitals,
   Dungeons & Raids (one toggle for both), and Flight Masters (color-coded

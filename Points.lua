@@ -543,18 +543,23 @@ function TWMPoints_UpdateTooltip(frame, tooltip, point, op)
             -- tooltip:AddDataPoint(point.dat.name);
         end
 
-        -- One hint row (a set's optional legendhint(dat)) under the legend,
-        -- aligned with the names; the color is an escape, not SetTextColor,
-        -- because legend rows are pooled.
+        -- The hint rows (a set's optional legendhint(dat)) under the legend, aligned with the
+        -- names, for the first point that has one. A string is one row in gold; a list of
+        -- strings is a row each, with the colors they carry. The color is an escape, not
+        -- SetTextColor, because legend rows are pooled.
         for _, point in ipairs(tooltip.points) do
             local hintfunc = sets[point.dat.setname].legendhint;
             local hint = hintfunc and hintfunc(point.dat);
-            local row = hint and tooltip:GetNext();
-            if(row) then
-                row.Icon:SetTexture(nil);
-                row.Foreground:SetText("");
-                row.Text:SetText("|cffffd100" .. hint .. "|r");
-                row:Show();
+            if(hint) then
+                if(type(hint) ~= "table") then hint = {"|cffffd100" .. hint .. "|r"}; end
+                for _, text in ipairs(hint) do
+                    local row = tooltip:GetNext();
+                    if(not row) then break; end
+                    row.Icon:SetTexture(nil);
+                    row.Foreground:SetText("");
+                    row.Text:SetText(text);
+                    row:Show();
+                end
                 break;
             end
         end
@@ -599,9 +604,9 @@ end
 -- rather than an OnDragStop tied to this specific icon, makes the drag's
 -- lifetime independent of whether this icon frame still exists.
 --
--- A left click that did not move (TWMP_CLICK_MAX_MOVE screen pixels) is
--- passed to the set's optional onclick(dat, frame).
-local TWMP_CLICK_MAX_MOVE = 4;
+-- A click that did not move (TWM_CLICK_MAX_MOVE screen pixels) is passed to the set's
+-- optional onclick(dat, frame) (left button) or onrightclick(dat, frame, point) (right button).
+TWM_CLICK_MAX_MOVE = 4;
 
 function TWMP_EnableDragThrough(point, viewframe)
     point:SetScript("OnMouseDown", function(self, button)
@@ -609,22 +614,24 @@ function TWMP_EnableDragThrough(point, viewframe)
             viewframe.dragme = true;
             twm_lastdragx = nil;
             twm_lastdragy = nil;
-        end
-        if(button == "LeftButton") then
             self.downX, self.downY = GetCursorPosition();
+            self.downButton = button;
         end
     end);
     point:SetScript("OnMouseUp", function(self, button)
-        local dx, dy = self.downX, self.downY;
-        self.downX, self.downY = nil, nil;
-        if(button ~= "LeftButton" or not dx or not self.dat) then return; end
+        local dx, dy, downButton = self.downX, self.downY, self.downButton;
+        self.downX, self.downY, self.downButton = nil, nil, nil;
+        if(button ~= downButton or not dx or not self.dat) then return; end
 
         local x, y = GetCursorPosition();
-        if(math.abs(x - dx) > TWMP_CLICK_MAX_MOVE or math.abs(y - dy) > TWMP_CLICK_MAX_MOVE) then return; end
+        if(math.abs(x - dx) > TWM_CLICK_MAX_MOVE or math.abs(y - dy) > TWM_CLICK_MAX_MOVE) then return; end
 
         local set = sets[self.dat.setname];
-        if(set and set.onclick) then
+        if(not set) then return; end
+        if(button == "LeftButton" and set.onclick) then
             set.onclick(self.dat, viewframe:GetParent());
+        elseif(button == "RightButton" and set.onrightclick) then
+            set.onrightclick(self.dat, viewframe:GetParent(), self);
         end
     end);
 end

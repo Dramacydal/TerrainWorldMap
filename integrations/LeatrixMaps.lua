@@ -73,23 +73,11 @@ local function TWM_LeatrixWordsWithin(a, b)
 end
 
 -- Continent key, Big coordinates and the larger side of the zone for a point
--- (normalized x, y) on the map `uiMapID`; the same conversion as
--- TWM_GetUnitContinentPosition.
+-- (normalized x, y) on the map `uiMapID`.
 local function TWM_LeatrixBigPosition(uiMapID, position)
-    local continent, box;
-    local known = Twm_UiMapID2Zone[uiMapID];
-    if(known) then
-        continent = known[1];
-        box = Twm_mapareas[continent] and Twm_mapareas[continent][known[2]];
-    else
-        continent = TWM_GetContinentForMapID(uiMapID);
-        box = continent and Twm_mapareas[continent][0];
-    end
-    if(not box) then return nil; end
-    return continent,
-        -position.x * (box[1] - box[2]) + box[1],
-        -position.y * (box[3] - box[4]) + box[3],
-        math.max(math.abs(box[1] - box[2]), math.abs(box[3] - box[4]));
+    local continent, bx, by, box = TWM_UiMapPositionToBig(uiMapID, position.x, position.y);
+    if(not continent) then return nil; end
+    return continent, bx, by, math.max(math.abs(box[1] - box[2]), math.abs(box[3] - box[4]));
 end
 
 -- Our map selector's entry for an instance by Map ID: its display name (e.g.
