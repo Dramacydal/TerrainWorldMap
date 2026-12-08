@@ -19,6 +19,7 @@ TerrainWorldMap ChangeLog
   on the browser map and work as on the World Map.
 - Added: "Opacity mode" option for the browser window: always, or only while the mouse is away.
 - Changed: the opacity slider is also in the gear button's menu.
+- Added: "Map inertia" option (on by default): a quick drag keeps the map gliding after you let go.
 - Changed: map marker tooltips are the game's own tooltips now. New "Tooltip position" option (Map Markers):
   top left (default), top right, bottom left, bottom right or above the cursor.
 

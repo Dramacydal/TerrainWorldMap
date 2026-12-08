@@ -4495,7 +4495,7 @@ function TWMFrameTemplate:SetLocation(x,y,forceupdate,forcePointsUpdate)
 
     -- set zone text (reads opt.Location, so after it is updated; follow mode
     -- refreshes it on its own slower timer)
-    if(not vf.dragme and not self.followMoving) then
+    if(not vf.dragme and not vf.inertia and not self.followMoving) then
         self:UpdateDropDown2();
     end
 
@@ -4649,7 +4649,73 @@ function TWMFrameTemplate:OnWorldMapUpdateU(u)
 end
 
 
+-- Inertia (option MapInertia): a drag that is let go while the map is still moving fast goes on by itself and
+-- slows down. The speed is the drag's own, in map units a second (what AdjustLocation takes), smoothed over
+-- the last few frames: a mouse held still before it is let go leaves none. While it runs the view is in the
+-- same state as during the drag (`inertia` is checked where `dragme` is).
+TWM_INERTIA_FRICTION = 8;        -- the speed falls by e^-8 a second: a fast fling goes a hundred pixels or two
+TWM_INERTIA_MIN_START = 450;    -- pixels a second the drag must have been moving at when let go (a plain drag is not)
+TWM_INERTIA_MIN_SPEED = 40;      -- pixels a second below which it stops
+TWM_INERTIA_MAX_SPEED = 2500;    -- pixels a second, the most it starts with
+TWM_INERTIA_SMOOTHING = 0.5;     -- the share of the speed of the last frame in the drag's speed
+
 twm_lastdragx, twm_lastdragy = nil, nil;
+local twm_dragvx, twm_dragvy, twm_dragtime = 0, 0, nil;
+
+-- Starts the inertia when the drag that was just let go was moving fast; false where it was not.
+function TWMFrameViewFrame_StartInertia(self)
+    local parent = self:GetParent();
+    if((TWMOption and TWMOption.MapInertia == false) or parent.followMode or not twm_dragtime
+            or GetTime() - twm_dragtime > 0.1) then
+        return false;
+    end
+
+    local vx, vy = twm_dragvx, twm_dragvy;
+    local speed = math.sqrt(vx * vx + vy * vy) * parent.opt.Zoom;
+    if(speed < TWM_INERTIA_MIN_START) then return false; end
+    if(speed > TWM_INERTIA_MAX_SPEED) then
+        vx, vy = vx * TWM_INERTIA_MAX_SPEED / speed, vy * TWM_INERTIA_MAX_SPEED / speed;
+    end
+    self.inertia = {vx, vy, map = parent.opt.Map};
+    return true;
+end
+
+-- What the end of a drag does: the inertia if there is some, else the view is settled.
+function TWMFrameViewFrame_EndDrag(self)
+    self.dragme = false;
+    if(not TWMFrameViewFrame_StartInertia(self)) then
+        self:GetParent():UpdateDropDown2();
+        TWMFrame_RelayoutPoints(self:GetParent());
+    end
+end
+
+function TWMFrameViewFrame_EndInertia(self)
+    self.inertia = nil;
+    local parent = self:GetParent();
+    parent:UpdateDropDown2();
+    TWMFrame_RelayoutPoints(parent);
+end
+
+-- Every frame while the inertia runs (the view's OnUpdate).
+function TWMFrameViewFrame_OnInertia(self, elapsed)
+    local inertia = self.inertia;
+    local parent = self:GetParent();
+    if(parent.followMode or parent.opt.Map ~= inertia.map) then
+        self.inertia = nil;
+        return;
+    end
+
+    -- the speed falls exponentially; the way gone in this frame is its exact integral
+    local keep = math.exp(-TWM_INERTIA_FRICTION * elapsed);
+    local way = (1 - keep) / TWM_INERTIA_FRICTION;
+    parent:AdjustLocation(inertia[1] * way, inertia[2] * way);
+    inertia[1], inertia[2] = inertia[1] * keep, inertia[2] * keep;
+
+    if(math.sqrt(inertia[1] ^ 2 + inertia[2] ^ 2) * parent.opt.Zoom < TWM_INERTIA_MIN_SPEED) then
+        TWMFrameViewFrame_EndInertia(self);
+    end
+end
+
 function TWMFrameViewFrame_OnDrag(self)
     -- A drag started from a point icon (see TWMP_EnableDragThrough,
     -- Points.lua) has no OnDragStop of its own to clear self.dragme -- that
@@ -4659,9 +4725,7 @@ function TWMFrameViewFrame_OnDrag(self)
     -- which frame (if any) originally started it.
     if(not (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton"))) then
         if(self.dragme) then
-            self.dragme = false;
-            self:GetParent():UpdateDropDown2();
-            TWMFrame_RelayoutPoints(self:GetParent());
+            TWMFrameViewFrame_EndDrag(self);
         end
         return;
     end
@@ -4682,8 +4746,20 @@ function TWMFrameViewFrame_OnDrag(self)
             TWMFrame_StopTracking(self:GetParent());
         end
         self:GetParent():AdjustLocation(ddx, ddy);
+
+        -- the drag's speed, for the inertia
+        local now = GetTime();
+        local dt = now - (twm_dragtime or now);
+        if(dt > 0) then
+            local share = TWM_INERTIA_SMOOTHING;
+            twm_dragvx = twm_dragvx * (1 - share) + ddx / dt * share;
+            twm_dragvy = twm_dragvy * (1 - share) + ddy / dt * share;
+        end
+    else
+        twm_dragvx, twm_dragvy = 0, 0;
     end
 
+    twm_dragtime = GetTime();
     twm_lastdragx = fx;
     twm_lastdragy = fy;
 end

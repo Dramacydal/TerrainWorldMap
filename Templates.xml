@@ -144,6 +144,7 @@
 					return;
 				end
 				self.dragme = true;
+				self.inertia = nil; -- a new grip stops the map still gliding
 				twm_lastdragx = nil;
 				twm_lastdragy = nil;
 				TWM_elapsed = 0;
@@ -152,16 +153,18 @@
 				if(TWM_TileMoveDragStop and TWM_TileMoveDragStop()) then
 					return;
 				end
-				self.dragme = false;
-				self:GetParent():UpdateDropDown2();
-				TWMFrame_RelayoutPoints(self:GetParent());
+				TWMFrameViewFrame_EndDrag(self);
 			</OnDragStop>
 			<OnHide>
 				self.dragme = false;
+				self.inertia = nil;
 			</OnHide>
 			<OnUpdate>
 				if(self.dragme) then
 					TWMFrameViewFrame_OnDrag(self);
+				end
+				if(self.inertia) then
+					TWMFrameViewFrame_OnInertia(self, elapsed);
 				end
 				if(TWM_TileMoveDragUpdate) then
 					TWM_TileMoveDragUpdate(self);

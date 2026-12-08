@@ -48,7 +48,8 @@ local function GetViewFrame(lm)
 end
 
 local function UsesPanning(frame)
-    return frame.followMode or GetViewFrame(frame:GetName()).dragme;
+    local vf = GetViewFrame(frame:GetName());
+    return frame.followMode or vf.dragme or vf.inertia;
 end
 
 local function GetPanAnchor(vf)
@@ -810,6 +811,7 @@ function TWMP_EnableDragThrough(point, viewframe)
     point:SetScript("OnMouseDown", function(self, button)
         if(button == "LeftButton" or button == "RightButton") then
             viewframe.dragme = true;
+            viewframe.inertia = nil; -- a new grip stops the map still gliding (TWMFrameViewFrame_OnInertia)
             twm_lastdragx = nil;
             twm_lastdragy = nil;
             self.downX, self.downY = GetCursorPosition();

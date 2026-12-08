@@ -197,6 +197,11 @@ AddCheckbox(browserTab, "AutoHideControls", TWM_OPTIONS_AUTOHIDE_CONTROLS, TWM_T
     GlobalOptionGetter("AutoHideControls", true),
     function(value) TWMOption.AutoHideControls = value; end);
 
+-- (the drag that is let go while the map is still moving goes on by itself: TWMFrameViewFrame_StartInertia)
+AddCheckbox(browserTab, "MapInertia", TWM_OPTIONS_MAP_INERTIA, TWM_TOOLTIP_OPT_MAPINERTIA, true,
+    GlobalOptionGetter("MapInertia", true),
+    function(value) TWMOption.MapInertia = value; end);
+
 AddCheckbox(browserTab, "ShowCoordinates", TWM_OPTIONS_SHOW_COORDINATES, TWM_TOOLTIP_OPT_SHOWCOORDINATES, false,
     GlobalOptionGetter("ShowCoordinates", false),
     function(value)

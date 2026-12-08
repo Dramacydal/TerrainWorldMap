@@ -587,6 +587,22 @@ has moved `TWM_PAN_REFRESH_PX`, the same distances as the icons' pan anchor in
 `Points.lua`; its group list dropdown and height slider are not offered. A city's WMOs are placed on the
 continent (per-ADT MODF, ADT coordinates), unlike a pure-WMO instance.
 
+## Map inertia (option `MapInertia`)
+
+A drag let go while the map is still moving fast goes on by itself and slows down (Settings, Browser tab, on by
+default: only an explicit `false` turns it off). `TWMFrameViewFrame_OnDrag` (`TerrainWorldMap.lua`) keeps the drag's speed in map units a second (what
+`AdjustLocation` takes), smoothed with the last frame's (`TWM_INERTIA_SMOOTHING`): a mouse held still before it is
+let go leaves none. `TWMFrameViewFrame_EndDrag` (both ends of a drag: the view's `OnDragStop` and the polled release
+in `OnDrag`) calls `TWMFrameViewFrame_StartInertia`, which sets `vf.inertia = {vx, vy, map}` when the speed is at
+least `TWM_INERTIA_MIN_START` pixels a second (capped at `TWM_INERTIA_MAX_SPEED`); otherwise the drag is settled as
+before (`UpdateDropDown2`, `TWMFrame_RelayoutPoints`). The view's `OnUpdate` then calls
+`TWMFrameViewFrame_OnInertia`: the speed falls by `e^(-TWM_INERTIA_FRICTION * elapsed)` and the way gone in a frame is
+its exact integral, so it does not depend on the frame rate; below `TWM_INERTIA_MIN_SPEED` pixels a second it ends
+(`TWMFrameViewFrame_EndInertia` settles the view). A new grip (`OnDragStart`, or `TWMP_EnableDragThrough`'s
+`OnMouseDown`), follow mode, a change of map and hiding the window stop it. While it runs `vf.inertia` is checked
+where `vf.dragme` is: `TWMFrameTemplate:SetLocation` leaves the zone drop-down alone and `Points.lua`'s `UsesPanning`
+keeps the markers in the cheap panning mode.
+
 ## The markers' tooltip (`TWMTooltip` rows -> `GameTooltip`)
 
 What is shown is the Blizzard `GameTooltip` (owned by the first hovered marker; the area tooltip of `AreaMap.lua` is
