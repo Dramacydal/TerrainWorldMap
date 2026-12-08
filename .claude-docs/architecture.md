@@ -821,7 +821,12 @@ entrances (`Twm_instances`; a dungeon or raid without one is listed as its map, 
 arenas: `MAP_LISTS`), and a dock per transport route (named with `TWM_TransportRouteText`). Graveyards have no name and
 are not searched. `TWM_SearchFind` matches the query as a substring of the entry's lower-cased name (`string.lower`
 handles Cyrillic and Latin-1 in this client, checked in game with ruRU; accents are not stripped: "u" does not find
-"ü") and orders by how well it matches (equal, prefix, word start, inside), then kind, then name. A choice (`GoTo`): stops tracking, `SetMap` if the map differs, `CenterOnBig` (the zoom stays); a map
+"ü"); places that share a name are told apart in brackets: `label` = the name and, first, the continent
+(`TWM_MAPS`' own display name) when the places are on more than one ("South Seas (Kalimdor)"), then, among those of one
+continent, the zone when they are in more than one ("Dun Algaz (Wetlands)" / "Dun Algaz (Loch Modan)"; both:
+"(Continent, Zone)"): a landmark's zone is its area's own (`TWM_ZoneNameOfAreaAtBig`), the others' by position. Entries
+are one per place -- the dedupe key has the rounded coordinates, it merged the two Dun Algaz before -- and the row shows
+`label`, matching uses `lower`. The list is ordered by how well the name matches (equal, prefix, word start, inside), then kind, then name. A choice (`GoTo`): stops tracking, `SetMap` if the map differs, `CenterOnBig` (the zoom stays); a map
 entry is opened with `SelectMap`.
 
 After a choice that centers (not a map entry, nor a zone: too big to point at) `StartPulse` (Search.lua) shows where the result is: a pulse frame (a child of the ViewFrame, above the markers and below the header, `TWM_WMO_FRAME_BAND + 20`) with two
@@ -843,7 +848,12 @@ has no names and no locale.
 
 `TWM_AreaAtBig(map, bigx, bigy)` finds the tile (`row * 64 + col`, `u = 32 - bigx / (1600/3)`), decodes it on first use
 (cached, 256 areas) and picks the square. `TWM_AreaNameAtBig` gives "Area, Zone": the area's `Twm_areadb` name, plus
-the zone `TWM_FindZoneAtBigCoord` finds there (not repeated when it is the same name); no parent table is needed.
+its zone (not repeated when it is the same name): `TWM_ZoneNameOfArea`, from `Twm_areazones` (the end of the same data
+file: each area's top-level zone, AreaTable's `ParentAreaID` walked up by the generator), else, for an area with no
+entry, `TWM_ZoneNameAtBig`, i.e. the zone `TWM_FindZoneAtBigCoord` finds at the point. The lookup by position alone is
+wrong where two zones' areas share a tile (it takes the tile's majority zone from `Twm_WDTValidTiles`): the two
+"Dun Algaz" (836 in Wetlands, 837 in Loch Modan) both came out as Wetlands. `TWM_ZoneNameOfAreaAtBig` is that
+"own zone, else by position" for a landmark too (`sets/landmarks.lua`: its userdata has the AreaID).
 `TWM_UpdateAreaName` (from `OnUpdate`, 20 Hz) sets the footer text while the mouse is over the map. The text
 (`<name>AreaText`, made by `TWM_AreaLabel`) sits at the footer's right, left of the WMO height slider and the
 coordinates; `TWMFrameTemplate:LayoutCoords` gives it the room that is left (up to `TWM_AREA_LABEL_WIDTH`, none below
@@ -874,8 +884,8 @@ outline); the thickness is on-screen pixels, set again when the zoom changes. Li
 With the outline shown, a `GameTooltip` at the cursor (placed by the "Tooltip position" option, as the markers' are) names the area (white) and its zone (gold,
 `TWM_AreaNamesAtBig`; left out when it has the same name). It is not shown over a marker (`TWMTooltip` is visible: the
 marker has its own), nor over the header and the footer (their buttons have theirs). The landmark's own tooltip gets the
-zone as a second gold line from the set's `legendhint` (`TWM_ZoneNameAtBig`, which needs no area data and so works on
-every flavor).
+zone as a second gold line from the set's `legendhint` (`TWM_ZoneNameOfAreaAtBig`: the area's own zone from
+`Twm_areazones`, else the position's, `TWM_ZoneNameAtBig`, which needs no area data).
 
 The fill (option `AreaFill`, Settings, Browser tab, off by default, offered only where `Twm_areagrid` exists): WoW cannot
 fill a polygon, so `BuildFill` makes the area of horizontal strips `FILL_STRIP_PX` (3) pixels high, each as wide as the

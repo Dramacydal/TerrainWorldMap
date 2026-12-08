@@ -23,7 +23,7 @@ end
 function set.legendhint(dat)
     local u = dat.userdat;
     if(not u[7]) then return nil; end
-    local zoneName = TWM_ZoneNameAtBig(u[7], u[8], u[9]);
+    local zoneName = TWM_ZoneNameOfAreaAtBig(u[6], u[7], u[8], u[9]);
     if(zoneName and zoneName ~= dat.name) then return zoneName; end
 end
 

@@ -14,12 +14,13 @@ TerrainWorldMap ChangeLog
 - Added: the tooltip of a landmark (the blue exclamation mark) names the zone it is in, on a second line.
 - Added: the name of the area under the mouse ("Area, Zone") in the browser window's footer, left of the
   coordinates; hidden when the window is too narrow. From a new data file for every flavor
-  (mapdata_area_grid.lua, the area of every 33-yard terrain square of the continents).
+  (mapdata_area_grid.lua, the area of every 33-yard terrain square of the continents, and the zone each
+  area belongs to: the two Dun Algaz are in Wetlands and in Loch Modan, as the game has them).
 - Added: search by name. The magnifier button in the browser window's header (right of "Goto Player")
   opens a field with up to 15 matches by name - zones, capitals, landmarks, flight masters, dungeons and
   raids, battlegrounds and other maps, boat and zeppelin docks - each with the icon of its marker. A click
   on a result (or Enter for the selected one, the arrow keys move the selection) opens its map and centers
-  it, and (except for a zone) three gold rings close in on the spot to show where it is. Case does not
+  it (places that share a name are told apart in brackets by their continent, then by their zone), and (except for a zone) three gold rings close in on the spot to show where it is. Case does not
   matter.
 - Changed: the footer's zoom button has another icon (a spyglass).
 - Added: "Show coordinates" option (off by default). A text at the right end of the browser window's

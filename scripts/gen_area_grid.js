@@ -19,12 +19,16 @@
 //   bigX = (32 - col - (indexX + 0.5) / 16) * 1600 / 3
 //   bigY = (32 - row - (indexY + 0.5) / 16) * 1600 / 3
 //
+// The file ends with Twm_areazones[area] = zone, the top-level zone of every area that has a parent (AreaTable's
+// ParentAreaID walked up to the top; an area with no entry is a zone itself).
+//
 // Tiles whose squares are all area 0 are left out. Phased copies of an area (the same AreaID painted on
 // a far-away second piece of terrain) are kept: they are real terrain of the map.
 
 const fs = require('fs');
 const path = require('path');
-const { flavorDir, ensureExtracted, envOr, resolveMapKeys } = require('./extract');
+const { parseCsvFile, findCsv } = require('./csv');
+const { flavorDir, ensureDb2Csv, ensureExtracted, envOr, resolveMapKeys } = require('./extract');
 
 const ID_MCNK = (77 << 24) | (67 << 16) | (78 << 8) | 75; // 'M', 'C', 'N', 'K' as the file stores them, read little-endian
 const AREAID_OFFSET = 0x34;
@@ -140,6 +144,12 @@ function main() {
 		force: opts.force,
 	};
 
+	ensureDb2Csv({ ...extractOpts, table: 'AreaTable', proxy: opts.proxy });
+	const parentOf = {};
+	for (const r of parseCsvFile(findCsv(flavorDirPath, 'AreaTable.'))) {
+		parentOf[r.ID] = parseInt(r.ParentAreaID, 10);
+	}
+
 	for (const mapName of maps) {
 		const lower = escapeRegExp(mapName.toLowerCase());
 		ensureExtracted({
@@ -158,8 +168,12 @@ function main() {
 		+ "-- indexY * 16 + indexX (the MCNK header's own indexes). A square's centre, in Big coordinates:\n"
 		+ "--   bigX = (32 - col - (indexX + 0.5) / 16) * 1600 / 3\n"
 		+ "--   bigY = (32 - row - (indexY + 0.5) / 16) * 1600 / 3\n"
-		+ "-- Area 0 = none; tiles without any area are left out.\n\n"
+		+ "-- Area 0 = none; tiles without any area are left out.\n"
+		+ "-- Twm_areazones[area] = the top-level zone the area is in (AreaTable's ParentAreaID walked up to the\n"
+		+ "-- top), for the areas that are not top-level themselves; an area with no entry is a zone itself.\n\n"
 		+ "Twm_areagrid = Twm_areagrid or {}\n\n";
+
+	const usedAreas = new Set();
 
 	for (const mapName of maps) {
 		const adtDir = path.join(flavorDirPath, 'world', 'maps', mapName.toLowerCase());
@@ -188,6 +202,7 @@ function main() {
 			runs += t.text.split(',').length;
 		}
 		distinct.delete(0);
+		for (const a of distinct) usedAreas.add(a);
 		console.error(`${mapName}: ${tiles.length} tiles with areas, ${distinct.size} distinct areas, ${runs} runs`);
 
 		output += `Twm_areagrid["${mapName}"] = {\n`;
@@ -195,6 +210,19 @@ function main() {
 			output += `    [${t.tile}] = "${t.text}",\n`;
 		output += '}\n';
 	}
+
+	// the top-level zone of every area that has a parent
+	const zones = [];
+	for (const area of [...usedAreas].sort((a, b) => a - b)) {
+		let root = area;
+		for (let guard = 0; guard < 10 && parentOf[root]; guard++) root = parentOf[root];
+		if (root !== area) zones.push(`[${area}]=${root}`);
+	}
+	output += '\nTwm_areazones = {\n';
+	for (let i = 0; i < zones.length; i += 8)
+		output += '    ' + zones.slice(i, i + 8).join(', ') + ',\n';
+	output += '}\n';
+	console.error(`${zones.length} of ${usedAreas.size} areas have a top-level zone of their own`);
 
 	fs.writeFileSync(opts.out, output);
 	console.error(`\nWritten: ${opts.out} (${(output.length / 1024).toFixed(0)} KB)`);

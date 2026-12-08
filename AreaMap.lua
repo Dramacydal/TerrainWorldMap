@@ -63,6 +63,19 @@ function TWM_ZoneNameAtBig(map, bigx, bigy)
     return zone and Twm_areadb[zone];
 end
 
+-- The name of the zone an area belongs to (AreaTable's own parent, Twm_areazones), nil where the area is a zone
+-- itself or has none in the data. Unlike TWM_ZoneNameAtBig it is right where two zones' tiles meet (the two
+-- Dun Algaz: one in Wetlands, one in Loch Modan, on the same tile).
+function TWM_ZoneNameOfArea(area)
+    local zone = Twm_areazones and area and Twm_areazones[area];
+    return zone and Twm_areadb[zone] or nil;
+end
+
+-- The zone of an area that is at a Big coordinate point: its own, else the one the point's tile belongs to.
+function TWM_ZoneNameOfAreaAtBig(area, map, bigx, bigy)
+    return TWM_ZoneNameOfArea(area) or TWM_ZoneNameAtBig(map, bigx, bigy);
+end
+
 -- The names of the area at a Big coordinate point and of its zone (nil where it is the zone itself, or no
 -- zone is known); nil where there is no area.
 function TWM_AreaNamesAtBig(map, bigx, bigy)
@@ -70,7 +83,7 @@ function TWM_AreaNamesAtBig(map, bigx, bigy)
     local name = area and Twm_areadb[area];
     if(not name) then return nil; end
 
-    local zoneName = TWM_ZoneNameAtBig(map, bigx, bigy);
+    local zoneName = TWM_ZoneNameOfAreaAtBig(area, map, bigx, bigy);
     if(zoneName == name) then zoneName = nil; end
     return name, zoneName;
 end

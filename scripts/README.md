@@ -425,7 +425,12 @@ their zones, no parent table), and phased copies are kept (they are real terrain
 decoding it and averaging each area's squares gives the centroids of `Twm_poi_areas` (within ~50 yards, except the few
 areas `gen_poi_areas.js` filters as phased copies).
 
-Size: about 90-130 KB of Lua per classic continent (Vanilla 226 KB, Forever 254 KB, TBC 340 KB with Outland, Mists 621 KB
+The same file ends with `Twm_areazones`, `[area] = zone`: the top-level zone each area belongs to (AreaTable's
+`ParentAreaID` walked up to the top; areas that are zones themselves have no entry). The zone shown beside an area's
+name comes from it (the two "Dun Algaz" are on one tile, 836 in Wetlands and 837 in Loch Modan, which a lookup by
+position cannot tell apart). The script reads `AreaTable.csv` for it (downloads it like the other scripts if missing).
+
+Size: about 90-130 KB of Lua per classic continent (Vanilla 235 KB, Forever 264 KB, TBC 355 KB with Outland, Mists 652 KB
 with all its continent-like maps). Listed in every flavor's `.toc` after `mapdata_poi_areas.lua`; `AreaMap.lua` reads it.
 Re-run it after a new client build, like `gen_poi_areas.js` (it reads the same files).
 

@@ -59,13 +59,16 @@ local MAP_LISTS = {
 local index = {};
 
 -- Entries: {kind, name, lower, icon, map, x, y} (a place on a continent, Big coordinates) or
--- {kind, name, lower, icon, key} (a map to open); `lower` is the name in lower case, for matching.
+-- {kind, name, lower, icon, key} (a map to open); `lower` is the name in lower case, for matching;
+-- `label` (only where places share a name) is the name with the continent and/or zone in brackets, as shown.
 function TWM_SearchBuildIndex()
     wipe(index);
     local seen, areaDone, covered = {}, {}, {};
 
     local function add(entry)
+        -- (one entry per place: the same name at another place, e.g. the two Dun Algaz, is another entry)
         local key = entry.kind .. "|" .. (entry.map or entry.key) .. "|" .. entry.name;
+        if(entry.map) then key = key .. string.format("|%.0f|%.0f", entry.x, entry.y); end
         if(seen[key]) then return; end
         seen[key] = true;
         -- (the client's lower() handles the UTF-8 letters too: Cyrillic, Latin-1)
@@ -102,7 +105,7 @@ function TWM_SearchBuildIndex()
         for _, v in ipairs(Twm_poi_areas[map] or {}) do
             if(not areaDone[v[1]]) then
                 areaDone[v[1]] = true;
-                add({kind = "landmark", name = Twm_areadb[v[1]] or v[2], icon = ICON_LANDMARK, map = map, x = v[3], y = v[4]});
+                add({kind = "landmark", name = Twm_areadb[v[1]] or v[2], icon = ICON_LANDMARK, map = map, x = v[3], y = v[4], area = v[1]});
             end
         end
 
@@ -139,6 +142,57 @@ function TWM_SearchBuildIndex()
                 local key = list[name][1];
                 if(not (def.entranceInstead and covered[key])) then
                     add({kind = "instance", name = TWM_VisibleName(list, name), icon = def.icon, key = key});
+                end
+            end
+        end
+    end
+
+    -- Places that share a name are told apart in brackets (`label` is what the row shows, the name itself is
+    -- what is matched): first by the continent, when the places are on more than one; then, among those of
+    -- one continent, by the zone, when they are in more than one ("Dun Algaz (Wetlands)", "Dun Algaz (Loch
+    -- Modan)"; "(Eastern Kingdoms, Wetlands)" where both are needed).
+    local continentNames, groups = {}, {};
+    for name, e in pairs(TWM_MAPS) do continentNames[e[1]] = name; end
+    for _, entry in ipairs(index) do
+        if(entry.map) then
+            local group = groups[entry.lower];
+            if(not group) then
+                group = {continents = {}, count = 0};
+                groups[entry.lower] = group;
+            end
+            local list = group.continents[entry.map];
+            if(not list) then
+                list = {};
+                group.continents[entry.map] = list;
+                group.count = group.count + 1;
+            end
+            list[#list + 1] = entry;
+        end
+    end
+
+    for _, group in pairs(groups) do
+        for map, list in pairs(group.continents) do
+            local zones, zoneCount = {}, 0;
+            if(#list > 1) then
+                for _, entry in ipairs(list) do
+                    -- (a landmark's own zone from its area, the others' by position)
+                    if(entry.kind ~= "zone" and TWM_ZoneNameOfAreaAtBig) then
+                        entry.zoneName = TWM_ZoneNameOfAreaAtBig(entry.area, entry.map, entry.x, entry.y);
+                    end
+                    local zone = entry.zoneName or false;
+                    if(not zones[zone]) then
+                        zones[zone] = true;
+                        zoneCount = zoneCount + 1;
+                    end
+                end
+            end
+
+            for _, entry in ipairs(list) do
+                local parts = {};
+                if(group.count > 1 and continentNames[map]) then parts[#parts + 1] = continentNames[map]; end
+                if(zoneCount > 1 and entry.zoneName) then parts[#parts + 1] = entry.zoneName; end
+                if(#parts > 0) then
+                    entry.label = entry.name .. " (" .. table.concat(parts, ", ") .. ")";
                 end
             end
         end
@@ -277,7 +331,7 @@ local function UpdateResults(popup)
             local icon = entry.icon;
             row.icon:SetTexture(icon[1], nil, nil, icon[2]);
             row.icon:SetVertexColor(icon[3] or 1, icon[4] or 1, icon[5] or 1, 1);
-            row.text:SetText(entry.name);
+            row.text:SetText(entry.label or entry.name);
         end
     end
 
