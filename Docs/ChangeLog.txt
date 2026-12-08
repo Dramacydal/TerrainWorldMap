@@ -1,6 +1,12 @@
 
 TerrainWorldMap ChangeLog
 ================
+2.5.1 (December 8, 2026)
+----------------------------
+- Added: "Opacity mode" option for the browser window: always (as before) or only
+  when the mouse is away, so the window is opaque while you work with it and fades out when
+  the mouse leaves. The opacity slider is now also in the menu of the gear button.
+
 2.5.0 (November 28, 2026)
 ----------------------------
 - Added: the flight you are on is drawn on the browser map in gold, the whole route with all its

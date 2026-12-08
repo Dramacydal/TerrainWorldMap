@@ -133,11 +133,21 @@ end
 -- show (TWM_UpdateMinSize).
 TWM_FRAME_MIN_WIDTH = 220;
 
+-- Window opacity: the range of the slider (Settings and the options menu) and its two modes:
+-- ALWAYS = TWMFrame always has Alpha; INACTIVE = it is opaque while the mouse is over it and
+-- fades to Alpha after the mouse has been away (the same idle timer as the controls' fade).
+TWM_FRAME_ALPHA_MIN = 0.1;
+TWM_FRAME_ALPHA_MAX = 1;
+TWM_FRAME_ALPHA_STEP = 0.05;
+TWM_ALPHA_MODE_ALWAYS = "ALWAYS";
+TWM_ALPHA_MODE_INACTIVE = "INACTIVE";
+
 TWM_FRAME_OPTION_DEFAULTS = {
     ["Locked"] = false,
     ["Map"] = "Kalimdor",
     ["Location"] = {31.0625, 33.250},
     ["Alpha"] = 1,
+    ["AlphaMode"] = TWM_ALPHA_MODE_ALWAYS,
     ["IconSize"] = 1.0,
     ["PointCfg"] = {},
     ["ShowWMOOverlay"] = true,
@@ -3278,7 +3288,7 @@ function TWMFrameTemplate:OnEvent(event, ...)
         self:SetMap(self.opt.Map);
 
         self:UpdateLock();
-        self:SetAlpha(self.opt.Alpha);
+        self:ApplyAlpha();
 
         if(self.opt.track) then
             TWMFramePlayerJumpButton_Seek(self, self.opt.track);
@@ -5045,6 +5055,7 @@ end
 
 -- With TWMOption.AutoHideControls the window's controls (header, footer, resize
 -- grip, WMO tile dropdown) fade out once the mouse has been away for a moment.
+-- With opt.AlphaMode INACTIVE the whole window fades the same way, down to opt.Alpha.
 local TWM_CONTROLS_HIDE_DELAY = 0.5;
 local TWM_CONTROLS_FADE_TIME = 0.25;
 
@@ -5069,7 +5080,9 @@ local function TWM_MenuOpen(dropdown)
     return dropdown and dropdown:IsMenuOpen();
 end
 
-local function TWM_ControlsWanted(self)
+-- Whether the mouse is working with the window (not counting its options menu, see
+-- UpdateControlsFade).
+local function TWM_MouseWanted(self)
     if(self:IsMouseOver() or self.isMoving) then return true; end
     -- A button held while the controls are visible (slider, resize, drag) keeps them.
     if((self.controlsAlpha or 1) > 0 and IsMouseButtonDown()) then return true; end
@@ -5077,35 +5090,58 @@ local function TWM_ControlsWanted(self)
     return TWM_MenuOpen(_G[names.dropdown]) or TWM_MenuOpen(_G[names.dropdown2]) or TWM_MenuOpen(self.wmoGroupDropdown) or false;
 end
 
+local function TWM_FadeStep(value, target, elapsed)
+    local step = elapsed / TWM_CONTROLS_FADE_TIME;
+    if(value < target) then
+        return math.min(target, value + step);
+    end
+    return math.max(target, value - step);
+end
+
+-- The window's opacity: opt.Alpha, or in INACTIVE mode between opt.Alpha (idle) and 1 (windowActivity).
+function TWMFrameTemplate:ApplyAlpha()
+    local alpha = self.opt.Alpha;
+    if(self.opt.AlphaMode == TWM_ALPHA_MODE_INACTIVE) then
+        alpha = alpha + (1 - alpha) * (self.windowActivity or 1);
+    end
+    self:SetAlpha(alpha);
+end
+
+-- The options menu (self.optionsMenuOpen, Points.lua) keeps the controls shown and the window
+-- faded: the opacity being set is visible while the mouse is on the menu.
 function TWMFrameTemplate:UpdateControlsFade(elapsed)
     local autoHide = TWMOption and TWMOption.AutoHideControls;
+    local inactiveMode = self.opt and self.opt.AlphaMode == TWM_ALPHA_MODE_INACTIVE;
     local alpha = self.controlsAlpha or 1;
-    if(not autoHide and alpha == 1) then return; end
+    local activity = self.windowActivity or 1;
+    if(not autoHide and not inactiveMode and alpha == 1 and activity == 1) then return; end
 
-    if(not autoHide or TWM_ControlsWanted(self)) then
+    if((not autoHide and not inactiveMode) or TWM_MouseWanted(self)) then
         self.controlsIdle = 0;
     else
         self.controlsIdle = (self.controlsIdle or 0) + elapsed;
     end
+    local idle = self.controlsIdle >= TWM_CONTROLS_HIDE_DELAY;
+    local menuOpen = self.optionsMenuOpen;
 
-    local target = (autoHide and self.controlsIdle >= TWM_CONTROLS_HIDE_DELAY) and 0 or 1;
-    local step = elapsed / TWM_CONTROLS_FADE_TIME;
-    if(alpha < target) then
-        alpha = math.min(target, alpha + step);
-    else
-        alpha = math.max(target, alpha - step);
-    end
+    alpha = TWM_FadeStep(alpha, (autoHide and idle and not menuOpen) and 0 or 1, elapsed);
     self.controlsAlpha = alpha;
 
     -- fully shown and already applied: nothing to set
-    if(alpha == 1 and self.controlsAppliedAlpha == 1) then return; end
-    self.controlsAppliedAlpha = alpha;
-
-    for _, controlName in ipairs(TWM_ControlNames(self).strips) do
-        local control = _G[controlName];
-        if(control) then control:SetAlpha(alpha); end
+    if(not (alpha == 1 and self.controlsAppliedAlpha == 1)) then
+        self.controlsAppliedAlpha = alpha;
+        for _, controlName in ipairs(TWM_ControlNames(self).strips) do
+            local control = _G[controlName];
+            if(control) then control:SetAlpha(alpha); end
+        end
+        if(self.wmoGroupDropdown) then self.wmoGroupDropdown:SetAlpha(alpha); end
     end
-    if(self.wmoGroupDropdown) then self.wmoGroupDropdown:SetAlpha(alpha); end
+
+    activity = TWM_FadeStep(activity, (inactiveMode and (idle or menuOpen)) and 0 or 1, elapsed);
+    if(activity ~= (self.windowActivity or 1)) then
+        self.windowActivity = activity;
+        self:ApplyAlpha();
+    end
 end
 
 function TWMFrameTemplate:OnUpdate(elapsed)

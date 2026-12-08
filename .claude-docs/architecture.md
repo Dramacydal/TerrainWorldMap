@@ -493,6 +493,26 @@ shown only while `C_Seasons.GetActiveSeason()` equals the listed season (where
 `C_Seasons` does not exist, e.g. Forever, they stay hidden). When only one
 expansion is left in a category the expansion submenu level is skipped.
 
+## Window opacity and the controls' fade (`TWMFrameTemplate:UpdateControlsFade`)
+
+`opt.Alpha` (per frame, `TWM_FRAME_OPTION_DEFAULTS`) and `opt.AlphaMode` (`ALWAYS`/`INACTIVE`) are set
+only in Settings (the mode) and in Settings and the gear button's menu (the slider); both write through
+`TWMFrameTemplate:ApplyAlpha`, the only place that calls `SetAlpha` on `TWMFrame`. In `INACTIVE` mode
+the alpha runs between `opt.Alpha` (idle) and 1 (`windowActivity`), driven by the same idle timer
+(`controlsIdle`, `TWM_CONTROLS_HIDE_DELAY`/`TWM_CONTROLS_FADE_TIME`) as the controls' fade
+(`TWMOption.AutoHideControls`, `controlsAlpha`); the two fades are independent, the controls are
+children of the window so they get both. The gear button's context menu sets `frame.optionsMenuOpen`
+(cleared by the menu's `SetClosedCallback`): while it is open the window is shown faded even if the
+mouse is over it (the menu overlaps the window, so `IsMouseOver` stays true), which previews the slider.
+
+The slider in that menu (`TWM_AddAlphaSlider`, `Points.lua`) is Blizzard's `MinimalSliderWithSteppersTemplate`
+as a `rootDescription:CreateTemplate` element (same API on Forever, Mists, Anniversary and Era; `Init`
+and the `OnValueChanged` callback registered with a fixed owner, the menu reuses the frame). It is the last
+entry of the menu and one compact row (the initializer returns its size): the template's own layout (250x40,
+value label outside the frame, steppers) is re-anchored in the initializer, the steppers are hidden, and
+the caption is the template's own `LeftText`: the menu's compositor forbids `CreateFontString`/`CreateTexture`
+on a menu frame ("Use of function 'CreateFontString' is disallowed").
+
 ## Overlay on the stock map frames (`WorldMapOverlay.lua`)
 
 The terrain mosaic is drawn over Blizzard's own map art on two `MapCanvas` frames: the

@@ -930,6 +930,45 @@ function TWM_AddPointToggle(menu, lm, name, text)
         end);
 end
 
+-- One row of the menu: the label, the bar, the value (the template's own layout is a 250x40
+-- block with the value outside its frame and the steppers on both sides).
+local TWM_MENU_SLIDER_WIDTH = 250;
+local TWM_MENU_SLIDER_HEIGHT = 24;
+local TWM_MENU_SLIDER_VALUE_WIDTH = 36;
+
+-- The window opacity slider (the same value as the Settings slider): Blizzard's own
+-- slider template as a menu element.
+local function TWM_AddAlphaSlider(root, frame)
+    local steps = (TWM_FRAME_ALPHA_MAX - TWM_FRAME_ALPHA_MIN) / TWM_FRAME_ALPHA_STEP;
+    local labels = MinimalSliderWithSteppersMixin.Label;
+    local sliderOwner = {};
+
+    -- (a menu frame cannot create regions of its own: the template's left and right labels are used)
+    root:CreateTemplate("MinimalSliderWithSteppersTemplate"):AddInitializer(function(slider)
+        slider.Back:Hide();
+        slider.Forward:Hide();
+        slider.LeftText:ClearAllPoints();
+        slider.LeftText:SetPoint("LEFT");
+        slider.RightText:ClearAllPoints();
+        slider.RightText:SetPoint("RIGHT");
+        slider.Slider:ClearAllPoints();
+        slider.Slider:SetPoint("LEFT", slider.LeftText, "RIGHT", 10, 0);
+        slider.Slider:SetPoint("RIGHT", slider, "RIGHT", -TWM_MENU_SLIDER_VALUE_WIDTH, 0);
+
+        slider:Init(frame.opt.Alpha, TWM_FRAME_ALPHA_MIN, TWM_FRAME_ALPHA_MAX, steps, {
+            [labels.Left] = function() return TWM_OPTIONS_ALPHA; end,
+            [labels.Right] = function(value) return string.format("%.2f", value); end,
+        });
+        -- one callback per frame (the same owner replaces the previous one)
+        slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
+            frame.opt.Alpha = math.floor(value * 100 + 0.5) / 100;
+            frame:ApplyAlpha();
+        end, sliderOwner);
+
+        return TWM_MENU_SLIDER_WIDTH, TWM_MENU_SLIDER_HEIGHT;
+    end);
+end
+
 function TWM_ShowOptionsMenu(self)
     local frame = self;
     while(frame and not frame.SetLocation) do
@@ -937,7 +976,7 @@ function TWM_ShowOptionsMenu(self)
     end
     local lm = frame:GetName();
 
-    MenuUtil.CreateContextMenu(self, function(owner, root)
+    local menu = MenuUtil.CreateContextMenu(self, function(owner, root)
         root:CreateButton(TWM_OPTIONSBUTTON, TWMOption_Toggle);
 
         if(not (TWMOption.Frames and TWMOption.Frames[lm])) then return; end
@@ -958,7 +997,16 @@ function TWM_ShowOptionsMenu(self)
                 TWM_IsDrawUnderwaterEnabled,
                 function() TWM_SetDrawUnderwater(not TWM_IsDrawUnderwaterEnabled()); end);
         end
+
+        root:CreateDivider();
+        TWM_AddAlphaSlider(root, frame);
     end);
+
+    -- While the menu is open the window shows its faded look (TWMFrameTemplate:UpdateControlsFade).
+    if(menu) then
+        frame.optionsMenuOpen = true;
+        menu:SetClosedCallback(function() frame.optionsMenuOpen = false; end);
+    end
 end
 
 ---

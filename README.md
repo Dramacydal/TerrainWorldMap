@@ -25,7 +25,8 @@ nothing to your addon folder's size or your loading screens.
   the window under a semi-transparent header (map selectors, Goto Player,
   options) and footer (zoom, terrain/WMO toggles). Jump to any zone or to
   your own position, or turn on follow mode (Shift+Click Goto Player,
-  continents only). Transparency and icon size are both adjustable.
+  continents only). Opacity (always, or only while the mouse is away)
+  and icon size are both adjustable.
 - **Instance maps in the standalone window** — battlegrounds, dungeons,
   raids, scenarios and arenas, with their real layouts (WMO tiles). Show
   Terrain / Show WMO Layers toggles, a height cutoff slider and a WMO Tile

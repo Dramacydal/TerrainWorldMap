@@ -197,7 +197,8 @@ AddCheckbox(browserTab, "AutoHideControls", TWM_OPTIONS_AUTOHIDE_CONTROLS, TWM_T
     GlobalOptionGetter("AutoHideControls", true),
     function(value) TWMOption.AutoHideControls = value; end);
 
-AddSlider(browserTab, "Alpha", TWM_OPTIONS_ALPHA, TWM_TOOLTIP_OPT_ALPHA, TWM_FRAME_OPTION_DEFAULTS.Alpha, 0.1, 1, 0.05, 2,
+AddSlider(browserTab, "Alpha", TWM_OPTIONS_ALPHA, TWM_TOOLTIP_OPT_ALPHA, TWM_FRAME_OPTION_DEFAULTS.Alpha,
+    TWM_FRAME_ALPHA_MIN, TWM_FRAME_ALPHA_MAX, TWM_FRAME_ALPHA_STEP, 2,
     function()
         local opt = FrameOption();
         return opt and opt.Alpha or TWM_FRAME_OPTION_DEFAULTS.Alpha;
@@ -206,7 +207,22 @@ AddSlider(browserTab, "Alpha", TWM_OPTIONS_ALPHA, TWM_TOOLTIP_OPT_ALPHA, TWM_FRA
         local opt = FrameOption();
         if(not opt) then return; end
         opt.Alpha = value;
-        if(TWMFrame) then TWMFrame:SetAlpha(value); end
+        if(TWMFrame) then TWMFrame:ApplyAlpha(); end
+    end);
+
+AddDropdown(browserTab, "AlphaMode", TWM_OPTIONS_ALPHA_MODE, TWM_TOOLTIP_OPT_ALPHAMODE, TWM_FRAME_OPTION_DEFAULTS.AlphaMode, {
+        {TWM_ALPHA_MODE_ALWAYS, TWM_OPTIONS_ALPHA_MODE_ALWAYS},
+        {TWM_ALPHA_MODE_INACTIVE, TWM_OPTIONS_ALPHA_MODE_INACTIVE},
+    },
+    function()
+        local opt = FrameOption();
+        return opt and opt.AlphaMode or TWM_FRAME_OPTION_DEFAULTS.AlphaMode;
+    end,
+    function(value)
+        local opt = FrameOption();
+        if(not opt) then return; end
+        opt.AlphaMode = value;
+        if(TWMFrame) then TWMFrame:ApplyAlpha(); end
     end);
 
 -- Map markers
