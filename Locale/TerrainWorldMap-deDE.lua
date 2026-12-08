@@ -14,6 +14,7 @@ TWM_PLAYERJUMP = "Spielerposition";
 TWM_TOOLTIP_PLAYERJUMP = "Zentriert die Karte auf deinen Charakter.";
 TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Umschalt+Klick: Folgemodus ein-/ausschalten (die Karte folgt dir; nur auf Kontinenten). Das Ziehen der Karte beendet ihn.";
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Klick: diese Karte öffnen";
+TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Klick: zum Ziel gehen";
 TWM_OPTIONSBUTTON = "Optionen";
 
 -- Minimap-/Weltkarten-Button: Tooltips und Rechtsklick-Kontextmen\195\188
@@ -126,6 +127,10 @@ TWM_OPTIONS_SHOW_CAPITALS = "Zeige Hauptst\195\164dte";
 TWM_OPTIONS_SHOW_DUNGEONS = "Zeige Dungeons";
 TWM_OPTIONS_SHOW_FLIGHTMASTERS = "Zeige Flugmeister";
 TWM_OPTIONS_SHOW_ENEMY_FLIGHTMASTERS = "Zeige gegnerische Flugmeister";
+TWM_TRANSPORT = "Transport";
+TWM_TRANSPORT_ROUTE = "%s nach %s";
+TWM_OPTIONS_SHOW_TRANSPORTS = "Zeige Transporte";
+TWM_TOOLTIP_OPT_SHOWTRANSPORTS = "Schaltet die Markierungen der Anlegestellen von Schiffen und Zeppelinen auf der Karte um. Mit der Maus dar\195\188ber gefahren zeigt sie die Route, ein Klick f\195\188hrt zum anderen Ende der Route.";
 TWM_OPTIONS_TOGGLE_FLIGHTPATHS = "Flugrouten anzeigen";
 TWM_OPTIONS_FLIGHTPATH_THICKNESS = "Flugroutendicke";
 TWM_OPTIONS_FLIGHTPATH_INTERPOLATION = "Flugrouten-Glättung";

@@ -10,6 +10,7 @@ TWM_PLAYERJUMP = "Ir al jugador";
 TWM_TOOLTIP_PLAYERJUMP = "Centra el mapa en tu personaje.";
 TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Mayús+clic: activa o desactiva el modo de seguimiento (el mapa te sigue; solo en continentes). Arrastrar el mapa lo desactiva.";
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Clic: abrir este mapa";
+TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Clic: ir al destino";
 TWM_OPTIONSBUTTON = "Opciones";
 
 -- Minimap/world-map button tooltips and right-click context menu
@@ -119,6 +120,10 @@ TWM_OPTIONS_SHOW_CAPITALS = "Mostrar capitales";
 TWM_OPTIONS_SHOW_DUNGEONS = "Mostrar " .. dungeons;
 TWM_OPTIONS_SHOW_FLIGHTMASTERS = "Mostrar maestros de vuelo";
 TWM_OPTIONS_SHOW_ENEMY_FLIGHTMASTERS = "Mostrar maestros de vuelo de la facción contraria";
+TWM_TRANSPORT = "Transporte";
+TWM_TRANSPORT_ROUTE = "%s a %s";
+TWM_OPTIONS_SHOW_TRANSPORTS = "Mostrar transportes";
+TWM_TOOLTIP_OPT_SHOWTRANSPORTS = "Activa o desactiva los marcadores de los muelles de barcos y zepelines en el mapa. Al pasar el ratón por uno se muestra su ruta; al hacer clic se va al otro extremo de la ruta.";
 TWM_OPTIONS_TOGGLE_FLIGHTPATHS = "Alternar rutas de vuelo";
 TWM_OPTIONS_FLIGHTPATH_THICKNESS = "Grosor de las rutas de vuelo";
 TWM_OPTIONS_FLIGHTPATH_INTERPOLATION = "Suavizado de las rutas de vuelo";

@@ -6,6 +6,9 @@
 -- markers, buttons, flight paths) is lifted above that range by this amount.
 TWM_WMO_FRAME_BAND = 600;
 
+-- The color escape of a "Click: ..." line in a marker's tooltip (a set's legendhint).
+TWM_TOOLTIP_CLICK_HINT_COLOR = "|cff9d9d9d";
+
 local sets = {};
 local frames = {};
 
@@ -547,9 +550,12 @@ function TWMPoints_UpdateTooltip(frame, tooltip, point, op)
         -- names, for the first point that has one. A string is one row in gold; a list of
         -- strings is a row each, with the colors they carry. The color is an escape, not
         -- SetTextColor, because legend rows are pooled.
+        -- (A set with `legendhintall` gives its hint for every one of its points that is in the
+        -- tooltip, e.g. several routes' markers close together; the others only for the first.)
+        local hinted;
         for _, point in ipairs(tooltip.points) do
-            local hintfunc = sets[point.dat.setname].legendhint;
-            local hint = hintfunc and hintfunc(point.dat);
+            local set = sets[point.dat.setname];
+            local hint = set.legendhint and (set.legendhintall or not hinted) and set.legendhint(point.dat);
             if(hint) then
                 if(type(hint) ~= "table") then hint = {"|cffffd100" .. hint .. "|r"}; end
                 for _, text in ipairs(hint) do
@@ -560,7 +566,7 @@ function TWMPoints_UpdateTooltip(frame, tooltip, point, op)
                     row.Text:SetText(text);
                     row:Show();
                 end
-                break;
+                if(not set.legendhintall) then hinted = true; end
             end
         end
         tooltip:Show();
@@ -723,6 +729,9 @@ function TWMFrameViewFrame_UpdatePointTooltip(self)
                 TWM_HoveredTaxiNodeID = nil;
                 if(TWM_FlightPaths_Refresh) then TWM_FlightPaths_Refresh(); end
             end
+            -- a set's optional onhover(dat, hovered)
+            local hoverSet = v.dat and sets[v.dat.setname];
+            if(hoverSet and hoverSet.onhover) then hoverSet.onhover(v.dat, false); end
         elseif(not v.intooltip and TWM_IsPointHovered(v)) then
             TWMPoints_UpdateTooltip(f, tp, v, "add");
             tp.knownshownlines = tp.knownshownlines + 1;
@@ -734,6 +743,8 @@ function TWMFrameViewFrame_UpdatePointTooltip(self)
                 TWM_HoveredTaxiNodeID = v.dat.userdat[1];
                 if(TWM_FlightPaths_Refresh) then TWM_FlightPaths_Refresh(); end
             end
+            local hoverSet = v.dat and sets[v.dat.setname];
+            if(hoverSet and hoverSet.onhover) then hoverSet.onhover(v.dat, true); end
         end
     end
 

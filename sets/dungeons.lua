@@ -47,11 +47,11 @@ function set.onclick(dat, frame)
     TWM_OpenPortalTarget(frame, u[2], u[3], u[4], u[5]);
 end
 
--- Extra tooltip line (see TWMPoints_UpdateTooltip).
+-- Extra tooltip line (see TWMPoints_UpdateTooltip): what a click does, in the grey of a click hint.
 function set.legendhint(dat)
     local u = dat.userdat;
     if(TWM_GetPortalTargetMap(u[2], u[3])) then
-        return TWM_TOOLTIP_CLICK_OPEN_MAP;
+        return {TWM_TOOLTIP_CLICK_HINT_COLOR .. TWM_TOOLTIP_CLICK_OPEN_MAP .. "|r"};
     end
 end
 

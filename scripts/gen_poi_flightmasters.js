@@ -72,6 +72,7 @@ const fs = require('fs');
 const path = require('path');
 const { parseCsvFile, findCsv } = require('./csv');
 const { flavorDir, ensureDb2Csv, envOr } = require('./extract');
+const { skipTransportPaths, isSkipped } = require('./skip_lists');
 
 // Client locales TaxiNodes.Name_lang is fetched for (wago.tools:
 // /db2/TaxiNodes/csv?product=<product>&locale=<locale>) -- flight masters
@@ -100,6 +101,21 @@ function isRealFlightPoint(n) {
 	if ((parseInt(n.CharacterBitNumber, 10) || 0) === 0) return false;
 	return true;
 }
+
+// TaxiPathNode.Flags: a stop (the boat or zeppelin waits at a dock), a teleport (the transport
+// jumps from this node to the next one).
+const TAXI_NODE_TELEPORT = 1;
+const TAXI_NODE_STOP = 2;
+// Stops closer than this on one continent are one dock (a loop stops at its start twice).
+const TRANSPORT_DOCK_MERGE_YARDS = 100;
+// Every stop of a boat or zeppelin lasts at least this many seconds (TaxiPathNode.Delay).
+const TRANSPORT_MIN_STOP_DELAY = 30;
+// A route whose nodes are higher than this on average (TaxiPathNode.Loc_2) is in the air: a zeppelin.
+// The routes of all four flavors are 0 (boats) or 50 and more.
+const TRANSPORT_AIR_MIN_HEIGHT = 20;
+// A loop's last nodes (at most this many, within this many yards) are its first ones again.
+const TRANSPORT_MAX_LOOP_REPEAT = 6;
+const TRANSPORT_LOOP_REPEAT_YARDS = 25;
 
 function extractContinentNames(luaText) {
 	const names = new Set();
@@ -289,6 +305,102 @@ function main() {
 
 	console.error(`${splineNodesKept} spline points kept across ${Object.keys(nodesByPath).length} paths (${splineNodesSkipped} belonged to a filtered-out path)`);
 
+	// Boats and zeppelins: TaxiPath rows that are not between two flight points but whose
+	// TaxiPathNode list has stops (flag TAXI_NODE_STOP, a pause at a dock). A scripted quest
+	// flight has none; a flight between two flight points is kept above. See TRANSPORT_* below.
+	const nodeRowByID = {};
+	for (const n of taxiNodeRows) nodeRowByID[n.ID] = n;
+	const allNodesByPath = {};
+	for (const n of taxiPathNodeRows)
+		(allNodesByPath[n.PathID] = allNodesByPath[n.PathID] || []).push(n);
+
+	const transports = [];
+	for (const p of taxiPathRows) {
+		const fromRow = nodeRowByID[p.FromTaxiNode], toRow = nodeRowByID[p.ToTaxiNode];
+		if (fromRow && isRealFlightPoint(fromRow) && toRow && isRealFlightPoint(toRow)) continue;
+		if (isSkipped(skipTransportPaths, opts.flavor, p.ID)) continue;
+
+		const pathNodes = allNodesByPath[p.ID];
+		if (!pathNodes) continue;
+		pathNodes.sort((a, b) => parseInt(a.NodeIndex, 10) - parseInt(b.NodeIndex, 10));
+
+		const continentOf = (n) => {
+			const dir = mapByID[n.ContinentID] && mapByID[n.ContinentID].Directory;
+			return dir && continentNames.has(dir) ? dir : null;
+		};
+
+		// A boat or zeppelin waits at its docks; a scripted quest ship or vehicle stops for a few
+		// seconds, or at several places (every route of the four flavors that is a real transport
+		// waits 30 seconds or more at every stop, usually 60).
+		const stopNodes = pathNodes.filter(n => parseInt(n.Flags, 10) & TAXI_NODE_STOP);
+		if (stopNodes.some(n => (parseInt(n.Delay, 10) || 0) < TRANSPORT_MIN_STOP_DELAY)) continue;
+
+		// The docks: the stops, one per place (a loop stops at the start again).
+		const docks = [];
+		for (const n of pathNodes) {
+			if (!(parseInt(n.Flags, 10) & TAXI_NODE_STOP)) continue;
+			const continent = continentOf(n);
+			if (!continent) continue;
+			const x = parseFloat(n.Loc_1), y = parseFloat(n.Loc_0);
+			if (docks.some(d => d.continent === continent && Math.hypot(d.x - x, d.y - y) < TRANSPORT_DOCK_MERGE_YARDS)) continue;
+			docks.push({ continent, x, y });
+		}
+		if (docks.length < 2) continue;
+
+		// The route, cut where it changes continent (a continent not on our list ends a piece) and
+		// where it jumps: from a teleport node the transport is moved to the next one at once (a
+		// zeppelin leaves the sight at one place and comes back at another one, on one continent
+		// or not), so the two are not joined.
+		const segments = [];
+		let current = null;
+		for (const n of pathNodes) {
+			const continent = continentOf(n);
+			if (!continent) {
+				current = null;
+				continue;
+			}
+			if (!current || current.continent !== continent) {
+				current = { continent, points: [] };
+				segments.push(current);
+			}
+			current.points.push({ x: parseFloat(n.Loc_1), y: parseFloat(n.Loc_0) });
+			if (parseInt(n.Flags, 10) & TAXI_NODE_TELEPORT) current = null;
+		}
+		// A path that goes round a loop on one continent repeats its first nodes at its end (the
+		// nodes the spline of the server wraps round: the first 3 nodes of Moa'ki - Unu'pe are the
+		// last 3 again, and the route is nodes 0 to 25 and then 0 again). Drawn as it stands the
+		// start is on the line twice, slightly apart. The repeat is cut off and the loop closed at
+		// the first node.
+		if (segments.length === 1 && segments[0].points.length === pathNodes.length) {
+			const points = segments[0].points;
+			let repeated = 0;
+			for (let k = 1; k <= Math.min(TRANSPORT_MAX_LOOP_REPEAT, points.length - 1); k++) {
+				let same = true;
+				for (let i = 0; i < k && same; i++) {
+					const a = points[i], b = points[points.length - k + i];
+					same = Math.hypot(a.x - b.x, a.y - b.y) <= TRANSPORT_LOOP_REPEAT_YARDS;
+				}
+				if (same) repeated = k;
+			}
+			if (repeated > 0) {
+				points.splice(points.length - repeated, repeated);
+				points.push({ x: points[0].x, y: points[0].y });
+			}
+		}
+
+		// a piece of one point (what a jump leaves) is no line
+		for (let i = segments.length - 1; i >= 0; i--)
+			if (segments[i].points.length < 2) segments.splice(i, 1);
+
+		// A boat is on the water (height 0), a zeppelin or the like in the air.
+		const heights = pathNodes.map(n => parseFloat(n.Loc_2) || 0);
+		const kind = heights.reduce((a, b) => a + b, 0) / heights.length < TRANSPORT_AIR_MIN_HEIGHT ? 'boat' : 'zeppelin';
+
+		transports.push({ id: p.ID, kind, docks, segments });
+	}
+
+	console.error(`${transports.length} transport routes (boats/zeppelins): ${transports.map(t => t.id).join(', ')}`);
+
 	let fullOutput = "-- GENERATED FILE -- do not hand-edit, regenerate with scripts/gen_poi_flightmasters.js\n"
 		+ "-- and replace this file wholesale. See scripts/README.md for details.\n"
 		+ "--\n"
@@ -350,6 +462,28 @@ function main() {
 			fullOutput += `        {${x}, ${y}},\n`;
 		}
 		fullOutput += '    },\n';
+	}
+	fullOutput += '}\n\n';
+
+	fullOutput += "-- Boats and zeppelins -- TaxiPath rows that are not between two flight points and\n"
+		+ "-- have stops (see gen_poi_flightmasters.js). id = TaxiPath.ID, kind = \"boat\" or\n"
+		+ "-- \"zeppelin\" (by height), docks = the stops (continent key, Big coordinates),\n"
+		+ "-- segments = the route cut where it changes continent ({x, y} Big coordinates).\n"
+		+ "-- TaxiRoutes.lua builds the lookup tables.\n\n"
+		+ "Twm_transports = {\n";
+	for (const t of transports) {
+		fullOutput += `    {\n        id = ${t.id},\n        kind = "${t.kind}",\n`;
+		fullOutput += '        docks = {\n';
+		for (const d of t.docks)
+			fullOutput += `            {continent = "${d.continent}", x = ${d.x.toFixed(2)}, y = ${d.y.toFixed(2)}},\n`;
+		fullOutput += '        },\n        segments = {\n';
+		for (const s of t.segments) {
+			fullOutput += `            {continent = "${s.continent}", points = {\n`;
+			for (const pt of s.points)
+				fullOutput += `                {${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}},\n`;
+			fullOutput += '            }},\n';
+		}
+		fullOutput += '        },\n    },\n';
 	}
 	fullOutput += '}\n';
 

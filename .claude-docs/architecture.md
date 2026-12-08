@@ -706,3 +706,45 @@ A right click without moving on the ViewFrame itself (`HookScript` on its mouse 
 continent's own map) -> `TomTom:AddWaypoint`. Markers on the map take the click first, so it does not
 create a waypoint over one, as on the World Map. The setting is in the "Integrations" tab, which has a
 section per addon that is loaded.
+
+## Boat and zeppelin routes (`Twm_transports`, `sets/transports.lua`)
+
+Not in a game-object table: the client has no transports in `GameObjects.db2`, and `TransportAnimation.db2` is
+only the local motion of elevators and trams. The route of a boat or zeppelin is a `TaxiPath` of its own (the
+server gives the object its TaxiPath ID in the first data field of its template, type 15; elevators are type 11
+with none -- the client caches the template in `Cache/WDB/<locale>/gameobjectcache.wdb`, only for the objects the
+character has seen). `gen_poi_flightmasters.js` finds them in the DB2 data alone: a path that is NOT between two
+real flight points and whose nodes have stops (TaxiPathNode flag 2, a pause at a dock) at two or more places
+(`docks`, stops within 100 yards are one), every stop lasting 30 seconds or more (`TaxiPathNode.Delay`:
+a boat or zeppelin waits 60, a scripted quest ship or vehicle a few seconds or at more places: Mists has 66
+paths with stops that are no flight between flight points, 22 pass, 14 after the replaced ones are skipped); a quest flight has no stops at all, so
+none of those, nor `Test SP1`/`Programmer Isle` or `Development Land`, come in.
+`skipTransportPaths` in `skip_lists.js` drops a path found in game to be a replaced, test or unused one. Height tells a boat from a zeppelin (`TaxiPathNode.Loc_2`: 0 on the water, 50+ in
+the air; `kind = "boat"|"zeppelin"` in the data, `TRANSPORT_AIR_MIN_HEIGHT`) and the marker's icon follows it
+(`images/Icons/Icon-Boat.tga`, 32x32 pixel icon drawn `NEAREST`, and `Icon-Zeppelin.tga`, 64x64 drawn smooth:
+shrunk to the marker's size the unsmoothed one would be rough). The route is cut where the node's continent changes and after a teleport node
+(TaxiPathNode flag 1: the transport jumps to the next node, also on one continent, as the Undercity -
+Grom'gol zeppelin does; joining them drew a line across the whole continent) into `segments`. A loop on one
+continent has its first 1-3 nodes again at its end (Moa'ki - Unu'pe: nodes 26-28 = 0-2, the spline of the
+server wraps round them); the generator drops the repeat and closes the loop at the first node, otherwise the
+start is drawn twice, a little apart (the smoothing of the first and the last piece differs). The data has no names (the taxi node names of the old paths are technical, "Transport,
+Orgrimmar Zepplins", and the newer paths have no node at all): the tooltip says "Transport" (`TWM_TRANSPORT`)
+and "A to B" (`TWM_TRANSPORT_ROUTE`, `TWM_TransportRouteText` in `TaxiRoutes.lua`), with A the dock hovered
+and B the other one (more than two docks: all of them in route order, joined by " - "). A dock is named after
+the town of a flight master of ours within 600 yards ("Ratchet" of "Ratchet, The Barrens"), else after the
+nearest named area (`Twm_poi_areas`, "The Forgotten Coast"), else after its continent; worked out at first
+use because the game's area names are not there at load.
+
+`TaxiRoutes.lua` makes `Twm_TransportRoutes[id]`. `sets/transports.lua` puts a marker at each dock of each
+route (a boat or a zeppelin icon, level above the flight masters), never one for several routes: the docks
+of two routes can be some tens of yards apart (the Orgrimmar zeppelins) and are no one place. The hovered one
+(`set.onhover`, a generic hook in `Points.lua`) sets `TWM_HoveredTransportID`, which `FlightPaths.lua` draws
+in light blue (the line kind "transport", the real path smoothed like a hovered flight's, an arrowhead of two
+short lines at the end of each piece, `DrawArrowHead`, of a constant size on the screen: the line set is
+drawn again when the zoom changes while a route is hovered); a click
+(`set.onclick`) goes to the route's next dock, on its continent (`SetMap` then `CenterOnBig`). When markers
+lie so close that the mouse is on several, the tooltip has a "Transport" row for each (under it the route
+in gold and a grey "Click: go to the destination", `TWM_TOOLTIP_CLICK_GO_TO_DESTINATION`), and
+`legendhintall = true` makes `TWMPoints_UpdateTooltip` give every one of them its route line (otherwise a
+set's hint is given for the first point that has one only). All four flavors' data files have the table (a
+flavor generated before it was added has none and no docks).

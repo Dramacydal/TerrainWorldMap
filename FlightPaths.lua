@@ -51,8 +51,16 @@ local function GetWorldFrame(viewframe)
     return worldFrame;
 end
 
--- The line of the flight in progress (see "Active flight" below) is gold, the others white.
-local function AcquireLinePair(wf, i, active)
+-- The kinds of line: the flight in progress (see "Active flight" below) is gold, a boat or zeppelin
+-- route light blue, the others white. A line's kind is `true` (the flight in progress), "transport"
+-- or nil/false (the others).
+local LINE_COLORS = {
+    normal = {1, 1, 1, 0.6},
+    active = {1, 0.82, 0, 0.95},
+    transport = {0.35, 0.75, 1, 0.95},
+};
+
+local function AcquireLinePair(wf, i, kind)
     local outline, line = outlinePool[i], linePool[i];
     if(not outline) then
         outline = wf:CreateLine(nil, "ARTWORK", nil, 0);
@@ -61,17 +69,14 @@ local function AcquireLinePair(wf, i, active)
     end
     if(not line) then
         line = wf:CreateLine(nil, "ARTWORK", nil, 1);
-        line:SetColorTexture(1, 1, 1, 0.6);
+        line:SetColorTexture(unpack(LINE_COLORS.normal));
         linePool[i] = line;
     end
     -- pooled lines change hands between the modes: recolored only when the kind changes
-    if(line.twmActive ~= (active or false)) then
-        line.twmActive = active or false;
-        if(active) then
-            line:SetColorTexture(1, 0.82, 0, 0.95);
-        else
-            line:SetColorTexture(1, 1, 1, 0.6);
-        end
+    kind = kind == true and "active" or kind or "normal";
+    if((line.twmKind or "normal") ~= kind) then
+        line.twmKind = kind;
+        line:SetColorTexture(unpack(LINE_COLORS[kind]));
     end
     return outline, line;
 end
@@ -158,7 +163,7 @@ local function BigToWorldOffset(bigX, bigY)
     return mx, -my;
 end
 
-local function DrawSegment(wf, idx, bigX1, bigY1, bigX2, bigY2, active)
+local function DrawSegment(wf, idx, bigX1, bigY1, bigX2, bigY2, kind)
     local lx1, ly1 = BigToWorldOffset(bigX1, bigY1);
     local lx2, ly2 = BigToWorldOffset(bigX2, bigY2);
     local dx, dy = lx2 - lx1, ly2 - ly1;
@@ -175,7 +180,7 @@ local function DrawSegment(wf, idx, bigX1, bigY1, bigX2, bigY2, active)
     if(dx*dx + dy*dy < 0.00000001) then return idx; end
 
     idx = idx + 1;
-    local outline, line = AcquireLinePair(wf, idx, active);
+    local outline, line = AcquireLinePair(wf, idx, kind);
 
     -- No manual clipping needed here -- ViewFrame has SetClipsChildren(true)
     -- (Templates.xml's TWMFrameViewTemplate OnLoad), which also covers this
@@ -233,6 +238,35 @@ local function DrawRoute(wf, idx, fromID, toID, fromBigX, fromBigY, toBigX, toBi
         end
     end
     return DrawSegment(wf, idx, fromBigX, fromBigY, toBigX, toBigY, active);
+end
+
+-- The arrowhead at the end of a boat/zeppelin line: two short lines slanted back from its direction,
+-- of a constant length on the screen (so it is drawn again when the zoom changes).
+local TRANSPORT_ARROW_PX = 12;
+local TRANSPORT_ARROW_ANGLE = math.rad(28);
+
+local function DrawArrowHead(wf, idx, points, z)
+    local last = #points;
+    local px, py = points[last][1], points[last][2];
+    -- the direction of the last stretch that is some yards long
+    local qx, qy;
+    for i = last - 1, 1, -1 do
+        if((px - points[i][1]) ^ 2 + (py - points[i][2]) ^ 2 > 25) then
+            qx, qy = points[i][1], points[i][2];
+            break;
+        end
+    end
+    if(not qx) then return idx; end
+
+    -- (Big coordinates are Mini ones scaled the same on both axes: angles are kept.)
+    local length = TRANSPORT_ARROW_PX / z * math.abs(TWM_Mini2Big_Coord(1, 0) - TWM_Mini2Big_Coord(0, 0));
+    local dx, dy = qx - px, qy - py; -- back along the line
+    local d = math.sqrt(dx * dx + dy * dy);
+    dx, dy = dx / d * length, dy / d * length;
+    local c, s = math.cos(TRANSPORT_ARROW_ANGLE), math.sin(TRANSPORT_ARROW_ANGLE);
+    idx = DrawSegment(wf, idx, px, py, px + dx * c - dy * s, py + dx * s + dy * c, "transport");
+    idx = DrawSegment(wf, idx, px, py, px + dx * c + dy * s, py - dx * s + dy * c, "transport");
+    return idx;
 end
 
 ----------------------------------------------------------------------
@@ -479,6 +513,10 @@ end
 -- Points.lua's TWMFrameViewFrame_UpdatePointTooltip, read here.
 TWM_HoveredTaxiNodeID = nil;
 
+-- The TaxiPath ID of the boat/zeppelin route whose dock marker is under the mouse (set by
+-- sets/transports.lua); its route is drawn, in light blue.
+TWM_HoveredTransportID = nil;
+
 -- Same rule sets/flightmasters.lua uses to decide whether to draw a
 -- marker at all -- also applied here to every line endpoint, so a route
 -- never gets drawn to a flight master that isn't itself shown (e.g. an
@@ -528,13 +566,16 @@ function TWM_FlightPaths_OnPointsUpdate(frame, x, y)
     if(sig.map == map and sig.showPaths == TWMOption.ShowFlightPaths
             and sig.showEnemy == TWMOption.ShowEnemyFlightmasters
             and sig.hovered == TWM_HoveredTaxiNodeID and sig.shift == shift and sig.alt == alt
-            and sig.flight == activeFlight
+            and sig.flight == activeFlight and sig.transport == TWM_HoveredTransportID
+            and sig.transportZoom == (TWM_HoveredTransportID and z or nil) -- the arrowhead's size
             and sig.interpolation == TWMOption.FlightPathInterpolation) then -- hover-only smoothing (DrawRoute)
         return;
     end
     sig.map, sig.showPaths, sig.showEnemy = map, TWMOption.ShowFlightPaths, TWMOption.ShowEnemyFlightmasters;
     sig.hovered, sig.shift, sig.alt, sig.interpolation = TWM_HoveredTaxiNodeID, shift, alt, TWMOption.FlightPathInterpolation;
     sig.flight = activeFlight;
+    sig.transport = TWM_HoveredTransportID;
+    sig.transportZoom = TWM_HoveredTransportID and z or nil;
 
     local idx = 0;
 
@@ -567,6 +608,25 @@ function TWM_FlightPaths_OnPointsUpdate(frame, x, y)
                         idx = DrawRoute(wf, idx, TWM_HoveredTaxiNodeID, otherID, hovered.x, hovered.y, other.x, other.y, true);
                     end
                 end
+            end
+        end
+    end
+
+    -- The route of the hovered boat/zeppelin dock: the pieces of it that are on this map (the real
+    -- path, smoothed like the hover-preview flights).
+    local transport = TWM_HoveredTransportID and Twm_TransportRoutes[TWM_HoveredTransportID];
+    if(transport) then
+        local extra = TWM_GetFlightPathInterpolation();
+        for _, segment in ipairs(transport.segments) do
+            if(segment.continent == map) then
+                local points = segment.points;
+                if(extra > 0 and #points >= 2) then
+                    points = TWM_CatmullRomInterpolate(points, extra);
+                end
+                for i = 1, #points - 1 do
+                    idx = DrawSegment(wf, idx, points[i][1], points[i][2], points[i + 1][1], points[i + 1][2], "transport");
+                end
+                if(#points >= 2) then idx = DrawArrowHead(wf, idx, points, z); end
             end
         end
     end

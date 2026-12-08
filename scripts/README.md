@@ -628,6 +628,35 @@ spline segments at once is measurably more expensive to keep positioned
 during a live pan/zoom than the straight-line default — see
 `.claude-docs/gotchas.md`).
 
+The same file also gets **`Twm_transports`**, the boat and zeppelin routes: `TaxiPath` rows that are NOT
+between two real flight points (the `isRealFlightPoint` test above) and whose `TaxiPathNode` list has stops
+(flag `2`, a pause at a dock) at two or more places (stops within 100 yards on one continent are one dock). No
+real flight in any of the four flavors has a stop node, a quest flight has none, so the two do not mix; the
+client has no transport table to ask instead (`GameObjects.db2` holds no transports, the route's TaxiPath ID
+is only in the server's object template, cached in `Cache/WDB/<locale>/gameobjectcache.wdb` for the objects the
+character has seen). Entries are `{id = TaxiPath.ID, docks = {{continent, x, y}, ...}, segments = {{continent, points = {{x, y}, ...}}, ...}}`,
+the route cut where its continent changes (a continent not on our list ends a piece) and after a
+teleport node (flag `1`: the transport is moved to the next node at once, like the zeppelin of Undercity to
+Grom'gol, which disappears and comes back on the same continent; a piece of one point is dropped). A path that
+goes round a loop on one continent repeats its first 1 to 3 nodes at its end (the nodes the server's spline
+wraps round, Moa'ki - Unu'pe: nodes 26 to 28 are 0 to 2 again): the repeat is cut off and the loop closed at the
+first node, else the start is on the line twice, slightly apart. There is no name: the
+addon names a dock after the nearest town or area at run time. A test or unused path that
+passes is listed in `skip_lists.js`'s `skipTransportPaths`. `TaxiPathNode.Loc_2` (height) tells a boat (0) from
+a zeppelin (50+): written as `kind = "boat"|"zeppelin"` (`TRANSPORT_AIR_MIN_HEIGHT`, 20) and picks the
+marker's icon. Stops alone let scripted paths in too (quest ships and vehicles, 66 paths in
+Mists): a real transport waits `TRANSPORT_MIN_STOP_DELAY` (30 seconds) or more at every stop, usually 60, a
+scripted one for a few seconds or at more places, so a path with a shorter stop is left out (checked on the
+routes of all four flavors). Of what is left, only a look in game tells an old route that was replaced (Forever's
+295 by 11167; 303, the Vanilla Feathermoon ship, by 777 in TBC: the same two docks, the ship got the night
+elf model in BC; Mists' 2172 and 2173, Thunder Bluff and Warsong Hold to the Rocktusk Farm in Durotar, moved
+to Orgrimmar; the same for 2171 and 2174, Orgrimmar to Brill and to Grom'gol from the old tower in Durotar,
+whose docks are those of the Vanilla zeppelins, the new ones are 302 and 285) or never ran from a live one:
+list it in `skipTransportPaths` (Mists' 293 and 295, the Auberdine ones, and both Feathermoon ships, 303 and
+777: Auberdine and the Feathermoon dock were destroyed in the Cataclysm; 733, Kamagua to Kaskala across the
+whole of Northrend, next to the real Kamagua - Moa'ki and Moa'ki - Unu'pe). Counts: Vanilla 8, TBC 9, Mists 14
+(not all checked in game), Forever 12.
+
 **Example:**
 ```bash
 node gen_poi_flightmasters.js --work-dir C:\wow-data --flavor wow_classic_era --mapareas-file Data_Vanilla/mapdata_continents.lua --out Data_Vanilla/mapdata_poi_flightmasters.lua

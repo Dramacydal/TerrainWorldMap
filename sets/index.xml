@@ -7,5 +7,6 @@
 	<Script file="capitals.lua"/>
 	<Script file="dungeons.lua"/>
 	<Script file="flightmasters.lua"/>
+	<Script file="transports.lua"/>
 	<Script file="players.lua"/>
 </Ui>

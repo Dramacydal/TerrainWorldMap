@@ -112,3 +112,63 @@ local function TWM_BuildTaxiRouteTables()
 end
 
 TWM_BuildTaxiRouteTables();
+
+-- Boats and zeppelins (Twm_transports, generated with the flight masters):
+-- Twm_TransportRoutes[pathID] = {id, kind = "boat" | "zeppelin", docks = {{continent, x, y}, ...},
+--                                segments = {{continent, points = {{x, y}, ...}}, ...}}
+-- The table does not exist in a flavor whose data was generated before the transports were
+-- added: then there are none.
+Twm_TransportRoutes = {};
+
+for _, route in ipairs(Twm_transports or {}) do
+    Twm_TransportRoutes[route.id] = {id = route.id, kind = route.kind, docks = route.docks, segments = route.segments};
+end
+
+-- A dock is named after the town of a flight master within this many yards of it ("Ratchet" of
+-- "Ratchet, The Barrens"), else after the named area (Twm_poi_areas) nearest to it, else after its
+-- continent: a dock is at the sea or on an island, where a flight master is not always near.
+local TWM_TRANSPORT_TOWN_YARDS = 600;
+
+-- The name of a dock in the client's own locale (worked out at first use, not at load: the game's
+-- area names are not all there yet then).
+function TWM_TransportDockPlace(dock)
+    if(dock.place) then return dock.place; end
+
+    local best, bestDistance2 = nil, TWM_TRANSPORT_TOWN_YARDS ^ 2;
+    for _, v in ipairs(Twm_flightmasters[dock.continent] or {}) do
+        local d2 = (v.x - dock.x) ^ 2 + (v.y - dock.y) ^ 2;
+        if(d2 < bestDistance2) then best, bestDistance2 = v, d2; end
+    end
+    local place;
+    if(best) then
+        local name = TWM_ResolveLocaleName(best.name);
+        -- (not a "[,，]" class: Lua's classes are bytes, and the bytes of "，" are inside other letters)
+        place = name:match("^(.-),") or name:match("^(.-)，") or name;
+    else
+        local nearest, nearestDistance2;
+        for _, v in ipairs(Twm_poi_areas[dock.continent] or {}) do
+            local d2 = (v[3] - dock.x) ^ 2 + (v[4] - dock.y) ^ 2;
+            if(not nearest or d2 < nearestDistance2) then nearest, nearestDistance2 = v, d2; end
+        end
+        if(nearest) then place = Twm_areadb[nearest[1]] or nearest[2]; end
+    end
+    if(not place) then
+        local info = Twm_ContinentMapID[dock.continent] and C_Map.GetMapInfo(Twm_ContinentMapID[dock.continent]);
+        place = info and info.name or dock.continent;
+    end
+    dock.place = place;
+    return place;
+end
+
+-- "A to B" (TWM_TRANSPORT_ROUTE) for the dock `index` of a route and the other one; with more docks
+-- than two, all of them in the order of the route, starting at this one, joined by " - ".
+function TWM_TransportRouteText(route, index)
+    local places = {};
+    for i = 0, #route.docks - 1 do
+        places[#places + 1] = TWM_TransportDockPlace(route.docks[(index - 1 + i) % #route.docks + 1]);
+    end
+    if(#places == 2) then
+        return format(TWM_TRANSPORT_ROUTE, places[1], places[2]);
+    end
+    return table.concat(places, " - ");
+end

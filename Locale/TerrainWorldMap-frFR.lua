@@ -6,6 +6,7 @@ TWM_PLAYERJUMP = "Aller au joueur";
 TWM_TOOLTIP_PLAYERJUMP = "Centre la carte sur votre personnage.";
 TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Maj+clic : activer/désactiver le mode suivi (la carte vous suit ; continents uniquement). Déplacer la carte le désactive.";
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Clic : ouvrir cette carte";
+TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Clic : aller à la destination";
 TWM_OPTIONSBUTTON = "Options";
 
 -- Minimap/world-map button tooltips and right-click context menu
@@ -115,6 +116,10 @@ TWM_OPTIONS_SHOW_CAPITALS = "Afficher les capitales";
 TWM_OPTIONS_SHOW_DUNGEONS = "Afficher les donjons";
 TWM_OPTIONS_SHOW_FLIGHTMASTERS = "Afficher les maîtres du vol";
 TWM_OPTIONS_SHOW_ENEMY_FLIGHTMASTERS = "Afficher les maîtres du vol de la faction adverse";
+TWM_TRANSPORT = "Transport";
+TWM_TRANSPORT_ROUTE = "%s vers %s";
+TWM_OPTIONS_SHOW_TRANSPORTS = "Afficher les transports";
+TWM_TOOLTIP_OPT_SHOWTRANSPORTS = "Active/désactive les marqueurs des quais de bateaux et de zeppelins sur la carte. Survolez-en un pour voir sa route, cliquez dessus pour aller à l'autre bout de la route.";
 TWM_OPTIONS_TOGGLE_FLIGHTPATHS = "Basculer les routes de vol";
 TWM_OPTIONS_FLIGHTPATH_THICKNESS = "Épaisseur des routes de vol";
 TWM_OPTIONS_FLIGHTPATH_INTERPOLATION = "Lissage des routes de vol";

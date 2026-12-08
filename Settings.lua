@@ -248,6 +248,8 @@ enemyFlightmastersInitializer:SetParentInitializer(flightmastersInitializer, fun
     return flightmastersSetting:GetValue();
 end);
 
+AddMarkerCheckbox("transports", TWM_OPTIONS_SHOW_TRANSPORTS, TWM_TOOLTIP_OPT_SHOWTRANSPORTS);
+
 AddSlider(browserTab, "IconSize", TWM_OPTIONS_ICONSIZE, TWM_TOOLTIP_OPT_ICONSIZE, TWM_FRAME_OPTION_DEFAULTS.IconSize, 0.5, 3.0, 0.1, 1,
     function()
         local opt = FrameOption();

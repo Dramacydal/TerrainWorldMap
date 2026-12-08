@@ -3,6 +3,9 @@ TerrainWorldMap ChangeLog
 ================
 2.5.1 (December 8, 2026)
 ----------------------------
+- Added: boat and zeppelin docks on the browser map, with a boat or a zeppelin
+  icon. Hovering over one draws its route in light blue, with an arrowhead showing which way the
+  transport goes, clicking it goes to the other end of the route. Can be switched off with "Show Transports" (gear menu and settings).
 - Added: TomTom integration. The TomTom waypoints are shown on the browser map and work as on the
   World Map: a right click on a waypoint opens its TomTom menu, and TomTom's modifier (Alt by
   default) with a right click on the map creates a waypoint. On by default, can be switched off in

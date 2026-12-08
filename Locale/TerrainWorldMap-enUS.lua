@@ -10,6 +10,7 @@ TWM_PLAYERJUMP = "Goto Player";
 TWM_TOOLTIP_PLAYERJUMP = "Centers the map on your character.";
 TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Shift+Click: toggle follow mode (the map keeps following you; continents only). Dragging the map turns it off.";
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Click: open this map";
+TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Click: go to the destination";
 TWM_OPTIONSBUTTON = "Options";
 
 -- Minimap/world-map button tooltips and right-click context menu
@@ -123,6 +124,10 @@ TWM_OPTIONS_SHOW_CAPITALS = "Show Capitals";
 TWM_OPTIONS_SHOW_DUNGEONS = "Show Dungeons";
 TWM_OPTIONS_SHOW_FLIGHTMASTERS = "Show Flight Masters";
 TWM_OPTIONS_SHOW_ENEMY_FLIGHTMASTERS = "Show enemy faction Flight Masters";
+TWM_TRANSPORT = "Transport";
+TWM_TRANSPORT_ROUTE = "%s to %s";
+TWM_OPTIONS_SHOW_TRANSPORTS = "Show Transports";
+TWM_TOOLTIP_OPT_SHOWTRANSPORTS = "Toggles the markers of the boat and zeppelin docks on the map. Hover over one to see its route, click it to go to the other end of the route.";
 TWM_OPTIONS_TOGGLE_FLIGHTPATHS = "Toggle Flight Paths";
 TWM_OPTIONS_FLIGHTPATH_THICKNESS = "Flight Path Thickness";
 TWM_OPTIONS_FLIGHTPATH_INTERPOLATION = "Flight Path Curve Smoothing";

@@ -5,6 +5,7 @@ TWM_PLAYERJUMP = "К игроку";
 TWM_TOOLTIP_PLAYERJUMP = "Центрирует карту на вашем персонаже.";
 TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Shift+клик: включить или выключить режим слежения (карта следует за вами; только на континентах). Перетаскивание карты его отключает.";
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Клик: открыть эту карту";
+TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Клик: перейти к пункту назначения";
 TWM_OPTIONSBUTTON = "Настройки";
 
 -- Подсказки и контекстное меню кнопки на миникарте/карте мира
@@ -117,6 +118,10 @@ TWM_OPTIONS_SHOW_CAPITALS = "Показывать столицы";
 TWM_OPTIONS_SHOW_DUNGEONS = "Показывать подземелья";
 TWM_OPTIONS_SHOW_FLIGHTMASTERS = "Показывать лётных мастеров";
 TWM_OPTIONS_SHOW_ENEMY_FLIGHTMASTERS = "Показывать лётных мастеров вражеской фракции";
+TWM_TRANSPORT = "Транспорт";
+TWM_TRANSPORT_ROUTE = "%s - %s";
+TWM_OPTIONS_SHOW_TRANSPORTS = "Показывать транспорт";
+TWM_TOOLTIP_OPT_SHOWTRANSPORTS = "Показывает на карте метки причалов кораблей и дирижаблей. При наведении рисуется их маршрут, клик переходит к другому концу маршрута.";
 TWM_OPTIONS_TOGGLE_FLIGHTPATHS = "Показывать маршруты полётов";
 TWM_OPTIONS_FLIGHTPATH_THICKNESS = "Толщина маршрутов полётов";
 TWM_OPTIONS_FLIGHTPATH_INTERPOLATION = "Сглаживание маршрутов полётов";

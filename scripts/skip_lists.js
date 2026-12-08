@@ -46,6 +46,8 @@
 //   should never render, as the "<WMOID>-<GroupNum>" group_id string shown in
 //   Twm_WMOTiles / the WMO tile management list (e.g. '1356-10'). Applied in
 //   gen_wmo_tiles.js next to skipTileFileDataId.
+// - skipTransportPaths: a TaxiPath.ID (string) that gen_poi_flightmasters.js would take for a
+//   boat/zeppelin route but that is a test or unused path (read there).
 // - checkedWmoAreasByMap: an ALLOWLIST, not a blocklist like the four above
 //   -- {flavor: {mapID: [[xmin,ymin,xmax,ymax], ...]}}, Big-coordinate
 //   literal min/max boxes (NOT this codebase's occasional inverted-axis box
@@ -169,6 +171,31 @@ const skipTileFileDataId = {
 	],
 };
 
+// TaxiPath.ID values (strings) that gen_poi_flightmasters.js recognizes as a boat/zeppelin route
+// (stops at two docks, not between two flight points) but that are no real route in game: a
+// test or unused path. Found by looking at the markers in game.
+const skipTransportPaths = {
+	wow_classic_era: [
+	],
+	wow_anniversary: [
+		'303', // Feathermoon - Forgotten Coast, the Vanilla ship: 777 (the night elf ship) replaced it with BC
+	],
+	wow_classic: [
+		'303', // same as in wow_anniversary
+		'2172', // Thunder Bluff - Rocktusk Farm (Durotar), moved to Orgrimmar
+		'2173', // Warsong Hold - Rocktusk Farm (Durotar), moved to Orgrimmar
+		'2171', // Orgrimmar - Brill from the old tower in Durotar (docks as the Vanilla zeppelin), 302 is the one in Orgrimmar
+		'2174', // Grom'gol - Orgrimmar from the old tower in Durotar (docks as the Vanilla zeppelin), 285 is the one in Orgrimmar
+		'293', // Rut'theran Village - Auberdine, destroyed in the Cataclysm
+		'295', // Menethil Harbor - Auberdine (The Long Wash), destroyed in the Cataclysm
+		'777', // Feathermoon - Ruins of Feathermoon, gone after the Cataclysm (303, the other Feathermoon ship, is skipped above)
+		'733', // Kamagua - Kaskala, across the whole of Northrend; the real ones are Kamagua - Moa'ki (1079) and Moa'ki - Unu'pe (799)
+	],
+	wowf: [
+		'295', // Menethil Harbor - Auberdine, replaced by 11167 (Menethil Harbor - Southshore - Auberdine)
+	],
+};
+
 // Not keyed by map (a WMOID is unique per WMO). Entries are the group_id
 // strings gen_wmo_tiles.js writes into Twm_WMOTiles: "<WMOID>-<GroupNum>".
 const skipWmoGroups = {
@@ -230,4 +257,4 @@ function isWmoTileInCheckedArea(flavor, mapID, tileBox) {
 		tileBox.xmin >= xmin && tileBox.ymin >= ymin && tileBox.xmax <= xmax && tileBox.ymax <= ymax);
 }
 
-module.exports = { skipMaps, skipAdtTiles, skipWmoTiles, skipTileFileDataId, skipWmoGroups, checkedWmoAreasByMap, isSkipped, isWmoTileInCheckedArea };
+module.exports = { skipMaps, skipAdtTiles, skipWmoTiles, skipTileFileDataId, skipTransportPaths, skipWmoGroups, checkedWmoAreasByMap, isSkipped, isWmoTileInCheckedArea };
