@@ -3777,8 +3777,7 @@ function TWMFrameTemplate:FitMapToViewport(mapname, zoneKey)
     local wantedZoom = math.min(vw/miniWidth, vh/miniHeight) * MARGIN;
 
     self:SetZoom(wantedZoom, true);
-    -- SetZoom can clamp/adjust what we asked for (the ~32 hard floor, or its
-    -- own "too zoomed in for this viewport size" recursion) -- read back
+    -- SetZoom can clamp what we asked for (its zoom limits) -- read back
     -- whatever it actually settled on instead of trusting wantedZoom, or the
     -- position math below would be centered for a zoom level that isn't the
     -- one actually applied.
@@ -4101,7 +4100,7 @@ end
 -- pool: once created, a texture is never destroyed, only Hidden when the
 -- current zoom doesn't need it (see the loop right below SetZoom's
 -- allocation loop). No ceiling on how far you can zoom out as a result --
--- only the ~32px hard floor a couple lines down.
+-- only the zoom limits in SetZoom (TWM_ZOOM_MIN, TWM_ZOOM_MAX_TILES).
 local function EnsureMapTexture(self, lm, index)
     local name = lm.."MapTexture"..index;
     local tex = _G[name];
@@ -4111,7 +4110,13 @@ local function EnsureMapTexture(self, lm, index)
     return tex;
 end
 
-function TWMFrameTemplate:SetZoom(z, nocenter, skipPointsRefresh)
+TWM_ZOOM_MIN = 16;          -- pixels per tile, the least (see SetZoom)
+TWM_ZOOM_MAX_VIEWS = 3;     -- the most: a tile this many times the view's smaller side
+TWM_ZOOM_MAX_TILES = 3600;  -- the most textures the view may need at the least zoom
+
+-- `anchorX`, `anchorY`: the point of the view (pixels from its top left) that stays where it is while the
+-- zoom changes; the middle of the view where not given.
+function TWMFrameTemplate:SetZoom(z, nocenter, skipPointsRefresh, anchorX, anchorY)
     local textureno = 1;
     local lm = self:GetName();
     local vf = _G[lm.."ViewFrame"];
@@ -4119,29 +4124,24 @@ function TWMFrameTemplate:SetZoom(z, nocenter, skipPointsRefresh)
     -- ViewFrame briefly reports 0 (or reads back a stale/degenerate size)
     -- while the frame's layout is still settling -- e.g. right after a
     -- programmatic SetSize, or mid-way through a live resize drag. Bail out
-    -- rather than dividing by z below 32: without this floor, the z-4/z+4
-    -- recursion below can drive z to 0 (division by zero -> nan/inf) and
-    -- then oscillate between its two branches forever ("script ran too
-    -- long").
+    -- rather than dividing by a zero zoom below (nan/inf).
     local vfw, vfh = vf:GetWidth(), vf:GetHeight();
     if(vfw <= 0 or vfh <= 0) then
         return;
     end
-    z = math.max(z, 32);
+    -- The limits (pixels per tile). Least: TWM_ZOOM_MIN, and no less than what keeps the textures the view needs
+    -- (one per tile that fits, even where there is no terrain) under TWM_ZOOM_MAX_TILES: a big window cannot go
+    -- as far out as a small one. Most: a tile is TWM_ZOOM_MAX_VIEWS times the view's smaller side (it was 2: a
+    -- real tile is 533 yards, plenty wide for this to still show useful detail).
+    local minZoom = math.max(TWM_ZOOM_MIN, math.ceil(math.sqrt(vfw * vfh / TWM_ZOOM_MAX_TILES)));
+    local maxZoom = math.max(minZoom, math.min(vfw, vfh) * TWM_ZOOM_MAX_VIEWS);
+    z = math.min(maxZoom, math.max(z, minZoom));
 
     self.wzoom = math.floor(vfw/z)+1;
     self.hzoom = math.floor(vfh/z)+1;
     self.wzoom_real = math.ceil(vfw/z)+1;
     self.hzoom_real = math.ceil(vfh/z)+1;
 
-    -- Max zoom: at least HALF a tile must still fit in the viewport on
-    -- both axes (z <= 2*vfh and z <= 2*vfw), not a full one -- a real tile
-    -- (533.33 world units) is plenty wide for this to still show useful
-    -- detail even that zoomed in. Was `z > vfh or z > vfw` (a whole tile
-    -- had to fit); doubling the right-hand side is the whole change.
-    if(z > 32 and (z > vfh*2 or z > vfw*2)) then
-        return self:SetZoom(z-4);
-    end
     local lastzoom = self.opt.Zoom;
     self.opt.Zoom = z;
 
@@ -4189,16 +4189,38 @@ function TWMFrameTemplate:SetZoom(z, nocenter, skipPointsRefresh)
     if(nocenter or lastzoom == z) then
         self:AdjustLocation(0,0,true,not skipPointsRefresh)
     else
-        local oldcx, oldcy;
-        local newcx, newcy;
-
-        oldcy = (vf:GetHeight()/2)/lastzoom;
-        oldcx = (vf:GetWidth()/2)/lastzoom;
-        newcy = (vf:GetHeight()/2)/z;
-        newcx = (vf:GetWidth()/2)/z;
+        -- the anchor point (the middle, unless the caller gave one) keeps its place on the map
+        local ax, ay = anchorX or vf:GetWidth()/2, anchorY or vf:GetHeight()/2;
+        local oldcy = ay/lastzoom;
+        local oldcx = ax/lastzoom;
+        local newcy = ay/z;
+        local newcx = ax/z;
 
         self:AdjustLocation(oldcx-newcx,-oldcy+newcy,true,not skipPointsRefresh)
     end
+end
+
+-- The zoom factor of one step (a notch of the wheel, a click of + or -): zoom is pixels per tile, and the eye
+-- sees a change of size by its ratio, so a step is a ratio, not a number of pixels.
+TWM_ZOOM_STEP = 1.25;
+
+-- Zooms by `steps` steps (negative: out); with `atCursor` the point of the map under the mouse stays under it.
+function TWMFrameTemplate:ZoomBy(steps, atCursor)
+    local zoom = self:GetZoom();
+    -- whole pixels per tile, and always at least one pixel of change
+    local newZoom = math.floor(zoom * TWM_ZOOM_STEP ^ steps + 0.5);
+    if(newZoom == math.floor(zoom + 0.5)) then newZoom = newZoom + (steps > 0 and 1 or -1); end
+
+    local anchorX, anchorY;
+    if(atCursor) then
+        local vf = _G[self:GetName().."ViewFrame"];
+        if(vf:IsMouseOver()) then
+            local scale = vf:GetEffectiveScale();
+            local cx, cy = GetCursorPosition();
+            anchorX, anchorY = cx / scale - vf:GetLeft(), vf:GetTop() - cy / scale;
+        end
+    end
+    self:SetZoom(newZoom, nil, nil, anchorX, anchorY);
 end
 
 function TWMFrameTemplate:GetZoom()

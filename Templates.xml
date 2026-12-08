@@ -183,7 +183,7 @@
 				end
 			</OnUpdate>
 			<OnMouseWheel>
-				self:GetParent():SetZoom(self:GetParent():GetZoom()+delta*24);
+				self:GetParent():ZoomBy(delta, true);
 			</OnMouseWheel>
 		</Scripts>
 	</Frame>
@@ -702,7 +702,7 @@
 				<Scripts>
 					<OnClick>
 						local p = self:GetParent():GetParent();
-						p:SetZoom(p:GetZoom()+24);
+						p:ZoomBy(1);
 					</OnClick>
 				</Scripts>
 			</Button>
@@ -720,7 +720,7 @@
 				<Scripts>
 					<OnClick>
 						local p = self:GetParent():GetParent();
-						p:SetZoom(p:GetZoom()-24);
+						p:ZoomBy(-1);
 					</OnClick>
 				</Scripts>
 			</Button>

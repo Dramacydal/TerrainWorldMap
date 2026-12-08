@@ -295,7 +295,7 @@
 					</OnDragStop>
 					<OnMouseWheel>
 						local f = self:GetParent();
-						f:SetZoom(f:GetZoom()+delta*24);
+						f:ZoomBy(delta, true);
 					</OnMouseWheel>
 				</Scripts>
 			</Frame>
@@ -339,7 +339,7 @@
 					</OnDragStop>
 					<OnMouseWheel>
 						local f = self:GetParent();
-						f:SetZoom(f:GetZoom()+delta*24);
+						f:ZoomBy(delta, true);
 					</OnMouseWheel>
 				</Scripts>
 			</Frame>

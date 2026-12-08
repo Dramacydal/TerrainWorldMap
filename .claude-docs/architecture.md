@@ -587,6 +587,21 @@ has moved `TWM_PAN_REFRESH_PX`, the same distances as the icons' pan anchor in
 `Points.lua`; its group list dropdown and height slider are not offered. A city's WMOs are placed on the
 continent (per-ADT MODF, ADT coordinates), unlike a pure-WMO instance.
 
+## Zoom steps and the zoom anchor (`TWMFrameTemplate:ZoomBy`, `SetZoom`)
+
+The zoom is pixels per tile. The wheel and the + / - buttons call `ZoomBy(steps, atCursor)` (the view's and the
+header's and footer's `OnMouseWheel`, and `TWMZoomTemplate`): a step is a ratio, `TWM_ZOOM_STEP` (1.25), not +-24
+pixels as it was (that was +37% a notch zoomed out and +5% zoomed in, and ~50 notches from end to end); the result is
+rounded to whole pixels per tile and always differs by at least one. `SetZoom(z, nocenter, skipPointsRefresh,
+anchorX, anchorY)` keeps the anchor point of the view (pixels from its top left) where it is on the map, the middle
+unless given; `ZoomBy` gives the cursor's position for the wheel (`atCursor`, when the mouse is over the view),
+the buttons zoom about the middle.
+
+The limits (`SetZoom`, clamped in one go): least `TWM_ZOOM_MIN` (16) pixels per tile, raised for a big window so that
+the view never needs more than `TWM_ZOOM_MAX_TILES` (3600) textures (the pool makes one per tile that fits the view,
+terrain or not: `sqrt(width * height / 3600)`; Azeroth is ~58 tiles tall); most `TWM_ZOOM_MAX_VIEWS` (3) times the
+view's smaller side (it was 2; one minimap texel is ~2 yards, so far in, the tiles are blocks).
+
 ## Map inertia (option `MapInertia`)
 
 A drag let go while the map is still moving fast goes on by itself and slows down (Settings, Browser tab, on by
