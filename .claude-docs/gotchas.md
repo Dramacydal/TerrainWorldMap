@@ -1044,3 +1044,15 @@ frame run from the chat, one step at a time: on `INV_Misc_Spyglass_01` a bare `S
 it crashed with TRILINEAR in the addon) is fine with a bare `SetTexture(path)`. So it is the filter, not a bad file.
 The addon's own icons are TGAs and take both filters (sets/*.lua, Search.lua). A game icon (BLP): no filter argument,
 or NEAREST; never TRILINEAR. Not checked on the other clients.
+
+## `C_Map.GetPlayerMapPosition` makes the client build a ~1.9 KB table per call: don't call it every frame
+
+Measured in game (WoW: Forever, 200 calls in a loop with `collectgarbage("count")` before and after, see the debug window's
+`Memory:` line): `C_Map.GetPlayerMapPosition(mapID, "player")` costs 1864 bytes of garbage a call, `C_Map.GetMapInfo` 520,
+`C_Map.GetBestMapForUnit` none. The player's marker was updated 30 times a second (`sets/players.lua`), so the open
+window made 56 KB a second of garbage (a saw-tooth, not a leak: `/run collectgarbage()` takes it all back). Now that update
+runs at that rate only while the character moves (`GetUnitSpeed`), and once more after it stops; a jump (a teleport) is
+caught by the update twice a second. The footer coordinates (`TWMFrameTemplate:UpdateCoords`, 20 Hz, another 37 KB a second) ask for the player's place likewise only while the character moves (`TWM_IsPlayerMoving`) and twice a second otherwise. Still 30 Hz while follow mode is on (`TWMFrameTemplate:FollowTick`). Measure a
+suspect like this: `/run collectgarbage(); local c=collectgarbage("count"); for i=1,200 do f() end;
+print((collectgarbage("count")-c)*1024/200)`. (The result of `TWM_GetUnitContinentPosition`'s map lookup is cached per
+map ID too, `TWM_ResolveUnitMap`, as a map that is not a zone of ours made it a `GetMapInfo` call per parent.)

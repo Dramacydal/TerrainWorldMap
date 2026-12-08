@@ -179,6 +179,64 @@ function TWM_SearchFind(query)
     return results;
 end
 
+-- Where the result is: PULSE_COUNT gold rings close in on it one after another, from PULSE_FROM down to
+-- PULSE_TO pixels across, each fading in and out on the way (the ring is Icon-Ring.tga, tinted). It follows
+-- the point if the map is dragged meanwhile, and stops with the window or a change of map.
+local PULSE_COUNT, PULSE_PERIOD = 3, 0.8;
+local PULSE_FROM, PULSE_TO = 150, 30;
+local PULSE_COLOR = {1, 0.85, 0.3};
+local pulse;
+
+local function CreatePulse(frame)
+    local viewframe = _G[frame:GetName().."ViewFrame"];
+    pulse = CreateFrame("Frame", nil, viewframe);
+    pulse:SetSize(1, 1);
+    -- above the markers, below the header and the footer
+    pulse:SetFrameLevel(viewframe:GetFrameLevel() + TWM_WMO_FRAME_BAND + 20);
+    pulse:Hide();
+
+    -- a dark ring under the gold one, so it shows on bright terrain too
+    pulse.halo = pulse:CreateTexture(nil, "ARTWORK", nil, 0);
+    pulse.halo:SetTexture(ICON_DIR .. "Ring.tga");
+    pulse.halo:SetVertexColor(0, 0, 0, 0.6);
+    pulse.halo:SetPoint("CENTER");
+    pulse.ring = pulse:CreateTexture(nil, "ARTWORK", nil, 1);
+    pulse.ring:SetTexture(ICON_DIR .. "Ring.tga");
+    pulse.ring:SetVertexColor(PULSE_COLOR[1], PULSE_COLOR[2], PULSE_COLOR[3], 1);
+    pulse.ring:SetPoint("CENTER");
+
+    pulse:SetScript("OnHide", function(self) self:Hide(); end); -- also when the window goes: no resuming later
+    pulse:SetScript("OnUpdate", function(self, elapsed)
+        self.time = self.time + elapsed;
+        local window = self.window;
+        if(self.time >= PULSE_COUNT * PULSE_PERIOD or window.opt.Map ~= self.map) then
+            self:Hide();
+            return;
+        end
+
+        local t = (self.time % PULSE_PERIOD) / PULSE_PERIOD;
+        local size = PULSE_TO + (PULSE_FROM - PULSE_TO) * (1 - t) ^ 2;
+        self.halo:SetSize(size, size);
+        self.ring:SetSize(size, size);
+        self:SetAlpha(math.min(t / 0.2, 1) * (1 - t) ^ 0.7);
+
+        local zoom = window:GetZoom();
+        local viewX, viewY = window.viewX or window.opt.Location[1], window.viewY or window.opt.Location[2];
+        self:ClearAllPoints();
+        self:SetPoint("CENTER", self.viewframe, "TOPLEFT", (self.mx - viewX) * zoom, (viewY - self.my) * zoom);
+    end);
+end
+
+local function StartPulse(frame, bigx, bigy)
+    if(not pulse) then CreatePulse(frame); end
+    pulse.window, pulse.viewframe = frame, _G[frame:GetName().."ViewFrame"];
+    pulse.map = frame.opt.Map;
+    pulse.mx, pulse.my = TWM_Big2Mini_Coord(bigx, bigy);
+    pulse.time = 0;
+    pulse:SetAlpha(0);
+    pulse:Show();
+end
+
 -- Takes the window to a result: its map (the zoom stays), centered on it.
 local function GoTo(frame, entry)
     if(frame.opt.track) then TWMFrame_StopTracking(frame); end
@@ -190,6 +248,7 @@ local function GoTo(frame, entry)
         frame:SetMap(entry.map);
     end
     frame:CenterOnBig(entry.x, entry.y);
+    StartPulse(frame, entry.x, entry.y);
 end
 
 local function UpdateSelection(popup)

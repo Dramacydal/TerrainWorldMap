@@ -204,6 +204,13 @@ AddCheckbox(browserTab, "ShowCoordinates", TWM_OPTIONS_SHOW_COORDINATES, TWM_TOO
         if(TWMFrame) then TWM_RefreshCoordinates(TWMFrame); end
     end);
 
+-- (only where the flavor has the area data: Twm_areagrid, Data_<Flavor>/mapdata_area_grid.lua)
+if(Twm_areagrid) then
+    AddCheckbox(browserTab, "AreaFill", TWM_OPTIONS_AREA_FILL, TWM_TOOLTIP_OPT_AREAFILL, false,
+        GlobalOptionGetter("AreaFill", false),
+        function(value) TWMOption.AreaFill = value; end);
+end
+
 AddSlider(browserTab, "Alpha", TWM_OPTIONS_ALPHA, TWM_TOOLTIP_OPT_ALPHA, TWM_FRAME_OPTION_DEFAULTS.Alpha,
     TWM_FRAME_ALPHA_MIN, TWM_FRAME_ALPHA_MAX, TWM_FRAME_ALPHA_STEP, 2,
     function()

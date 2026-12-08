@@ -1208,6 +1208,22 @@ local function TWM_DebugCreateTreePane(pane, makeRow, rightText)
     return view;
 end
 
+-- The memory the addon uses, in the window's title row, looked at once a second while the window is open
+-- (UpdateAddOnMemoryUsage goes through every addon, so it runs only here). The figure includes garbage that is
+-- not collected yet.
+local TWM_DEBUG_MEMORY_INTERVAL = 1;
+
+local function TWM_DebugUpdateMemory(f)
+    local update = UpdateAddOnMemoryUsage or (C_AddOns and C_AddOns.UpdateAddOnMemoryUsage);
+    local get = GetAddOnMemoryUsage or (C_AddOns and C_AddOns.GetAddOnMemoryUsage);
+    if(not (update and get)) then
+        f.memoryText:SetText("Memory: n/a");
+        return;
+    end
+    update();
+    f.memoryText:SetText(format("Memory: %.2f MB", get("TerrainWorldMap") / 1024));
+end
+
 local function TWM_EnsureDebugWindow()
     if(TWMDebugFrame) then return TWMDebugFrame; end
     local f = CreateFrame("Frame", "TWMDebugFrame", UIParent);
@@ -1237,6 +1253,16 @@ local function TWM_EnsureDebugWindow()
     close:SetScript("OnEnter", function() closeText:SetTextColor(1, 0.2, 0.2); end);
     close:SetScript("OnLeave", function() closeText:SetTextColor(1, 0.82, 0); end);
     close:SetScript("OnClick", function() f:Hide(); end);
+
+    f.memoryText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall");
+    f.memoryText:SetPoint("RIGHT", close, "LEFT", -8, 0);
+    f:SetScript("OnUpdate", function(self, elapsed)
+        self.memoryElapsed = (self.memoryElapsed or TWM_DEBUG_MEMORY_INTERVAL) + elapsed;
+        if(self.memoryElapsed >= TWM_DEBUG_MEMORY_INTERVAL) then
+            self.memoryElapsed = 0;
+            TWM_DebugUpdateMemory(self);
+        end
+    end);
 
     -- Tab buttons (the active one gold with an underline) and one pane per tab.
     f.tabButtons, f.panes = {}, {};
@@ -1357,7 +1383,11 @@ local function TWM_EnsureDebugWindow()
     TWM_DebugSelectTab(f, f.panes[savedTab] and savedTab or "settings");
 
     -- The window being open is the debug mode.
-    f:SetScript("OnShow", function() TWM_DebugTiles = true; TWM_DebugRefresh(); end);
+    f:SetScript("OnShow", function(self)
+        self.memoryElapsed = nil; -- the first figure comes with the first frame
+        TWM_DebugTiles = true;
+        TWM_DebugRefresh();
+    end);
     f:SetScript("OnHide", function() TWM_TileMoveEnd(); TWM_DebugTiles = false; TWM_DebugRefresh(); end);
     return f;
 end
@@ -2677,6 +2707,7 @@ end
 local TWM_COORDS_WIDTH = 130;
 local TWM_COORDS_PAIR_WIDTH = 68;
 local TWM_COORDS_INTERVAL = 0.05;
+local TWM_COORDS_STILL_INTERVAL = 0.5; -- how often the player's place is asked of the game while the character stands
 
 local function TWM_CoordsLabel(frame)
     local label = frame.coordsLabel;
@@ -2973,12 +3004,18 @@ end
 -- transform then maps to nonsense (e.g. open ocean on Kalimdor). So: query
 -- the immediate zone's own position when we have ground truth for it, and
 -- convert through its own real box instead of blindly trusting the hint.
-function TWM_GetUnitContinentPosition(u)
-    local mapID = C_Map.GetBestMapForUnit(u);
-    if(not mapID) then return nil; end
+-- What a unit's map ID stands for (the continent, the box that map's positions are in and the map to ask the
+-- position of), or false when it stands for none of ours. It never changes, so it is worked out once per map ID:
+-- the walk up the parents of a map that is not a zone of ours (a city) is a C_Map.GetMapInfo call, and so a new
+-- table, per step, and this runs 30 times a second for the player's marker.
+local unitMapCache = {};
 
+local function TWM_ResolveUnitMap(mapID)
+    local resolved = unitMapCache[mapID];
+    if(resolved ~= nil) then return resolved; end
+
+    resolved = false;
     local continent, zoneBox, queryMapID;
-
     local known = Twm_UiMapID2Zone[mapID];
     if(known) then
         continent = known[1];
@@ -2986,11 +3023,25 @@ function TWM_GetUnitContinentPosition(u)
         queryMapID = mapID;
     else
         continent = TWM_GetContinentForMapID(mapID);
-        if(not continent) then return nil; end
-        zoneBox = Twm_mapareas[continent][0];
-        queryMapID = TWM_GetTopLevelMapUiMapID(continent);
+        if(continent) then
+            zoneBox = Twm_mapareas[continent][0];
+            queryMapID = TWM_GetTopLevelMapUiMapID(continent);
+        end
     end
-    if(not zoneBox) then return nil; end
+    if(continent and zoneBox) then
+        resolved = {continent = continent, zoneBox = zoneBox, queryMapID = queryMapID};
+    end
+    unitMapCache[mapID] = resolved;
+    return resolved;
+end
+
+function TWM_GetUnitContinentPosition(u)
+    local mapID = C_Map.GetBestMapForUnit(u);
+    if(not mapID) then return nil; end
+
+    local resolved = TWM_ResolveUnitMap(mapID);
+    if(not resolved) then return nil; end
+    local continent, zoneBox, queryMapID = resolved.continent, resolved.zoneBox, resolved.queryMapID;
 
     -- Some battlegrounds (Alterac Valley, confirmed live -- unlike Warsong
     -- Gulch) have no live position data at all, same category as dungeons/
@@ -5263,15 +5314,19 @@ function TWMFrameTemplate:LayoutCoords()
     local lm = self:GetName();
     local label = TWM_CoordsLabel(self);
     local slider = _G[lm.."WMOOverlayHeightSlider"];
+    local sliderShown = slider and slider:IsShown();
+
+    -- the room right of the footer's left part, before the height slider
+    local room = self:GetWidth() - TWM_HEADER_SIDE_INSETS - 24 - TWM_FooterLeftWidth(self) - TWM_FOOTER_CHECK_GAP
+        - (sliderShown and (slider:GetWidth() + TWM_FOOTER_CHECK_GAP) or 0);
 
     local count = 0;
     if(TWMOption and TWMOption.ShowCoordinates) then
-        local room = self:GetWidth() - TWM_HEADER_SIDE_INSETS - 24 - TWM_FooterLeftWidth(self) - TWM_FOOTER_CHECK_GAP
-            - ((slider and slider:IsShown()) and (slider:GetWidth() + TWM_FOOTER_CHECK_GAP) or 0);
         count = (room >= TWM_COORDS_WIDTH and 2) or (room >= TWM_COORDS_PAIR_WIDTH and 1) or 0;
     end
     self.coordsPairs = count;
     self.coordsText = nil;
+    self.coordsPlayerKnown = nil;
     label:SetShown(count > 0);
     label:SetWidth(count == 2 and TWM_COORDS_WIDTH or TWM_COORDS_PAIR_WIDTH);
 
@@ -5281,6 +5336,26 @@ function TWMFrameTemplate:LayoutCoords()
             slider:SetPoint("RIGHT", label, "LEFT", -TWM_FOOTER_CHECK_GAP, 0);
         else
             slider:SetPoint("RIGHT", _G[lm.."Footer"], "RIGHT", -24, 0);
+        end
+    end
+
+    -- The area name under the cursor (AreaMap.lua) takes what is left, left of the slider and the coordinates.
+    local coordsWidth = count == 2 and TWM_COORDS_WIDTH or (count == 1 and TWM_COORDS_PAIR_WIDTH or 0);
+    local areaWidth = math.min(TWM_AREA_LABEL_WIDTH, room - (coordsWidth > 0 and (coordsWidth + TWM_FOOTER_CHECK_GAP) or 0));
+    local areaLabel = TWM_AreaLabel(self);
+    self.areaShown = areaWidth >= TWM_AREA_LABEL_MIN_WIDTH;
+    self.areaText = nil;
+    areaLabel:SetText("");
+    areaLabel:SetShown(self.areaShown);
+    if(self.areaShown) then
+        areaLabel:SetWidth(areaWidth);
+        areaLabel:ClearAllPoints();
+        if(sliderShown) then
+            areaLabel:SetPoint("RIGHT", slider, "LEFT", -TWM_FOOTER_CHECK_GAP, 0);
+        elseif(count > 0) then
+            areaLabel:SetPoint("RIGHT", label, "LEFT", -TWM_FOOTER_CHECK_GAP, 0);
+        else
+            areaLabel:SetPoint("RIGHT", _G[lm.."Footer"], "RIGHT", -24, 0);
         end
     end
 end
@@ -5294,9 +5369,19 @@ function TWMFrameTemplate:UpdateCoords(elapsed)
     if(count == 0 or not (TWMOption and TWMOption.ShowCoordinates)) then return; end
     self.coordsElapsed = (self.coordsElapsed or 0) + elapsed;
     if(self.coordsElapsed < TWM_COORDS_INTERVAL) then return; end
+    local dt = self.coordsElapsed;
     self.coordsElapsed = 0;
 
-    local player = TWM_PlayerCoordsText();
+    -- The player's place is asked of the game (every C_Map.GetPlayerMapPosition call makes the client build a
+    -- ~1.9 KB table) only while the character moves, and twice a second otherwise.
+    self.coordsPlayerAge = (self.coordsPlayerAge or 0) + dt;
+    if(not self.coordsPlayerKnown or self.coordsPlayerAge >= TWM_COORDS_STILL_INTERVAL
+            or (TWM_IsPlayerMoving and TWM_IsPlayerMoving())) then
+        self.coordsPlayerAge = 0;
+        self.coordsPlayerKnown = true;
+        self.coordsPlayer = TWM_PlayerCoordsText();
+    end
+    local player = self.coordsPlayer;
     local text = player or "";
     local view = _G[self:GetName().."ViewFrame"];
     if(view:IsMouseOver() and (count == 2 or not player)) then
@@ -5321,6 +5406,8 @@ end
 function TWMFrameTemplate:OnUpdate(elapsed)
     self:UpdateControlsFade(elapsed);
     self:UpdateCoords(elapsed);
+    TWM_UpdateAreaName(self, elapsed);
+    TWM_UpdateAreaOutline(self, elapsed);
 
     self.update_time = self.update_time + elapsed;
 

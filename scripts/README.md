@@ -402,6 +402,41 @@ standalone top-level landmark (Northrend's Dalaran) has none and stays.
 node gen_poi_areas.js --work-dir C:\wow-data --flavor wow_anniversary --client-dir "C:\Program Files\World of Warcraft" --mapareas-file Data_TBC/mapdata_battlegrounds.lua --out Data_TBC/mapdata_poi_battlegrounds_areas.lua --candidates battlegrounds
 ```
 
+## Step 4b — `gen_area_grid.js`: the AreaID of every terrain square (`Twm_areagrid`)
+
+```bash
+node gen_area_grid.js --work-dir <dir> --flavor <product> (--client-dir <path> | --online) --out <out-file.lua> (--candidates continents | --maps <Name1,Name2,...>) [--force] [--proxy <url>]
+```
+
+Reads the root ADTs' MCNK chunks (the same files and header fields as `gen_poi_areas.js`) and writes, per map,
+the raw AreaID of each 33-yard square (the game's own area resolution: its area borders run along this grid):
+
+```lua
+Twm_areagrid["Azeroth"] = {
+    [tile] = "area*count,area*count,...",
+}
+```
+
+`tile` = `row * 64 + col` (the ADT file name's two numbers, the tile key used everywhere else); the string is the
+tile's 16 x 16 squares run-length encoded, in the order `indexY * 16 + indexX` (the MCNK header's own indexes). A
+square's centre in Big coordinates: `bigX = (32 - col - (indexX + 0.5) / 16) * 1600 / 3`, `bigY` the same with
+`row`/`indexY`. Area 0 = none; tiles without any area are left out. Sub-areas are kept as they are (not rolled up to
+their zones, no parent table), and phased copies are kept (they are real terrain). A copy of the file is self-checkable:
+decoding it and averaging each area's squares gives the centroids of `Twm_poi_areas` (within ~50 yards, except the few
+areas `gen_poi_areas.js` filters as phased copies).
+
+Size: about 90-130 KB of Lua per classic continent (Vanilla 226 KB, Forever 254 KB, TBC 340 KB with Outland, Mists 621 KB
+with all its continent-like maps). Listed in every flavor's `.toc` after `mapdata_poi_areas.lua`; `AreaMap.lua` reads it.
+Re-run it after a new client build, like `gen_poi_areas.js` (it reads the same files).
+
+**Example:**
+```bash
+node gen_area_grid.js --work-dir C:\wow-data --flavor wowf --client-dir "C:\Program Files\World of Warcraft" --candidates continents --out Data_Forever/mapdata_area_grid.lua
+node gen_area_grid.js --work-dir C:\wow-data --flavor wow_classic_era --client-dir "C:\Program Files\World of Warcraft" --candidates continents --out Data_Vanilla/mapdata_area_grid.lua
+node gen_area_grid.js --work-dir C:\wow-data --flavor wow_anniversary --client-dir "C:\Program Files\World of Warcraft" --candidates continents --out Data_TBC/mapdata_area_grid.lua
+node gen_area_grid.js --work-dir C:\wow-data --flavor wow_classic --client-dir "C:\Program Files\World of Warcraft" --candidates continents --out Data_Mists/mapdata_area_grid.lua
+```
+
 ## Step 5 — `gen_poi_graveyards.js`: graveyard/spirit-healer locations (`Twm_poi_graveyards`)
 
 ```bash

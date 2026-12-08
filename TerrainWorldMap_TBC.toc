@@ -26,6 +26,7 @@ Data_TBC\mapdata_wmo_tiles_raids.lua
 Data_TBC\mapdata_wmo_tiles_arenas.lua
 Data_TBC\mapdata_wmo_tiles_cities.lua
 Data_TBC\mapdata_poi_areas.lua
+Data_TBC\mapdata_area_grid.lua
 Data_TBC\mapdata_poi_battlegrounds_areas.lua
 Data_TBC\mapdata_poi_graveyards.lua
 Data_TBC\mapdata_poi_instances.lua
@@ -41,6 +42,7 @@ Spline.lua
 FlightPaths.lua
 TerrainWorldMap.lua
 Search.lua
+AreaMap.lua
 WorldMapOverlay.lua
 WorldMapZoom.lua
 WorldMapButton.xml

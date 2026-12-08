@@ -31,7 +31,13 @@ nothing to your addon folder's size or your loading screens.
 - **Search by name** — the magnifier button in the standalone window's
   header finds zones, capitals, landmarks, flight masters, dungeons, raids,
   battlegrounds and boat/zeppelin docks as you type (case doesn't matter);
-  a click on a result opens its map and centers it.
+  a click on a result opens its map and centers it, with gold rings closing
+  in on the spot so you see where it is.
+- **Areas under the cursor** — the standalone window's footer shows the name
+  of the area under the mouse ("Area, Zone"). Hold Shift to see the area's
+  smooth outline and a tooltip with its name and its zone's (also for a
+  landmark's area, with the mouse on the landmark); an option fills the
+  outlined area with a translucent color. Continents only.
 - **Instance maps in the standalone window** — battlegrounds, dungeons,
   raids, scenarios and arenas, with their real layouts (WMO tiles). Show
   Terrain / Show WMO Layers toggles, a height cutoff slider and a WMO Tile

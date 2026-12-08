@@ -1,6 +1,4 @@
 
-local landmarkalthamlet = {nil,nil,nil,nil,-4};
-
 local set = {name="landmarks"};
 
 function set.getpoints(name, map)
@@ -14,8 +12,29 @@ function set.getpoints(name, map)
         for h,v in ipairs(Twm_poi_areas[map]) do
             local x,y = TWM_Big2Mini_Coord(v[3],v[4]);
 
-            TWMPoints_AddPoint(nil, "landmarks", Twm_areadb[v[1]] or v[2], x, y, nil, landmarkalthamlet);
+            -- {nil, nil, nil, nil, kind (-4: a settlement's exclamation mark), the AreaID, map, Big x, Big y}
+            TWMPoints_AddPoint(nil, "landmarks", Twm_areadb[v[1]] or v[2], x, y, nil, {nil, nil, nil, nil, -4, v[1], map, v[3], v[4]});
         end
+    end
+end
+
+-- The tooltip's second line, in gold: the name of the zone the landmark is in (as the area tooltip has,
+-- AreaMap.lua), unless it is the landmark's own name.
+function set.legendhint(dat)
+    local u = dat.userdat;
+    if(not u[7]) then return nil; end
+    local zoneName = TWM_ZoneNameAtBig(u[7], u[8], u[9]);
+    if(zoneName and zoneName ~= dat.name) then return zoneName; end
+end
+
+-- With Shift held, a hovered landmark has its area outlined (AreaMap.lua), wherever the icon stands in it.
+function set.onhover(dat, hovered)
+    local area = dat.userdat[6];
+    if(not area) then return; end
+    if(hovered) then
+        TWM_HoveredAreaID = area;
+    elseif(TWM_HoveredAreaID == area) then
+        TWM_HoveredAreaID = nil;
     end
 end
 

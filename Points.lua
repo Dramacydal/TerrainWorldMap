@@ -258,6 +258,9 @@ function TWMPoints_Pan(frame, x, y)
     if(TWM_FlightPaths_OnPointsUpdate) then
         TWM_FlightPaths_OnPointsUpdate(frame, x, y);
     end
+    if(TWM_AreaOutline_OnPointsUpdate) then
+        TWM_AreaOutline_OnPointsUpdate(frame, x, y);
+    end
     return true;
 end
 
@@ -431,6 +434,9 @@ function TWMPoints_Update(frame, x, y)
     -- only call if it's actually loaded.
     if(TWM_FlightPaths_OnPointsUpdate) then
         TWM_FlightPaths_OnPointsUpdate(frame, x, y);
+    end
+    if(TWM_AreaOutline_OnPointsUpdate) then
+        TWM_AreaOutline_OnPointsUpdate(frame, x, y);
     end
 end
 

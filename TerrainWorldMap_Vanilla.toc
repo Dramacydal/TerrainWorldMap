@@ -25,6 +25,7 @@ Data_Vanilla\mapdata_wmo_tiles_dungeons.lua
 Data_Vanilla\mapdata_wmo_tiles_raids.lua
 Data_Vanilla\mapdata_wmo_tiles_cities.lua
 Data_Vanilla\mapdata_poi_areas.lua
+Data_Vanilla\mapdata_area_grid.lua
 Data_Vanilla\mapdata_poi_battlegrounds_areas.lua
 Data_Vanilla\mapdata_poi_graveyards.lua
 Data_Vanilla\mapdata_poi_instances.lua
@@ -39,6 +40,7 @@ Spline.lua
 FlightPaths.lua
 TerrainWorldMap.lua
 Search.lua
+AreaMap.lua
 WorldMapOverlay.lua
 WorldMapZoom.lua
 WorldMapButton.xml

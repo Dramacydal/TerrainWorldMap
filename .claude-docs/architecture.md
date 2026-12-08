@@ -389,7 +389,7 @@ borders, WMO tile labels, group boxes, group labels (the group_id at the center 
 box, `TWM_WMODebugGroupLabel`), hover blink/list, cursor coordinates, the group menu on
 continents, the Leatrix click log); all on at the start, runtime only. `TWM_DebugTiles` is true
 while the window is open; code asks `TWM_DebugOn(key)` (window open and the box ticked) or
-`TWM_DebugAnyWMO()`; `TWM_DebugRefresh()` re-lays the map out after a change.
+`TWM_DebugAnyWMO()`; `TWM_DebugRefresh()` re-lays the map out after a change. The title row also shows the addon's memory (`Memory: x.xx MB`, `TWM_DebugUpdateMemory`: `UpdateAddOnMemoryUsage` + `GetAddOnMemoryUsage("TerrainWorldMap")`, run from the window's `OnUpdate` once a second while it is open; it goes through every addon, so it is not run anywhere else; the figure includes garbage not collected yet).
 The window has tabs along the top (`TWM_DEBUG_TABS`, one pane each, the open one saved in
 `TWMOption.DebugTab`): "Settings" (the checkboxes), "Tile toggle", "Tile move", "Export".
 "Tile toggle": two trees (group -> tiles, check boxes, "+" lists the tiles). Left: the groups with at
@@ -807,3 +807,65 @@ are not searched. `TWM_SearchFind` matches the query as a substring of the entry
 handles Cyrillic and Latin-1 in this client, checked in game with ruRU; accents are not stripped: "u" does not find
 "ü") and orders by how well it matches (equal, prefix, word start, inside), then kind, then name. A choice (`GoTo`): stops tracking, `SetMap` if the map differs, `CenterOnBig` (the zoom stays); a map
 entry is opened with `SelectMap`.
+
+After a choice that centers (not a map entry) `StartPulse` (Search.lua) shows where the result is: a pulse frame (a child of the ViewFrame, above the markers and below the header, `TWM_WMO_FRAME_BAND + 20`) with two
+tinted copies of `images/Icons/Icon-Ring.tga` (a gold ring on a dark one: generated, 128 px white ring with soft edges)
+that close in on the point, `PULSE_COUNT` (3) times of `PULSE_PERIOD` (0.8 s), from `PULSE_FROM` (150) to `PULSE_TO`
+(30) pixels across, the alpha rising and falling on the way. Its `OnUpdate` places it every frame from `viewX`/`viewY`
+and the zoom (the offset of a point from the ViewFrame's top left is `((mx - viewX) * zoom, (viewY - my) * zoom)`), so it
+stays on the point while the map is dragged; it ends with the time, a change of map, or the window hiding.
+
+## Areas under the cursor (`AreaMap.lua`, `Twm_areagrid`)
+
+`Data_<Flavor>/mapdata_area_grid.lua` (`scripts/gen_area_grid.js`, README step 4b) holds the raw AreaID of every 33-yard
+terrain square of each continent, per tile as `"area*count,..."` (the format and the formulas are in the file's header
+and in the script's). Every flavor has it (listed in each `.toc` after `mapdata_poi_areas.lua`; 230-640 KB of Lua
+by flavor, 635 KB for Mists with its many continent-like maps); where `Twm_areagrid[map]` is missing (an instance map)
+every function below returns nil. The idea and the format follow Leatrix Maps' `MinimapAreaGrid` (its _forever_
+version); what we do with it is our own. The area names are live (`Twm_areadb` -> `C_Map.GetAreaInfo`), so the data
+has no names and no locale.
+
+`TWM_AreaAtBig(map, bigx, bigy)` finds the tile (`row * 64 + col`, `u = 32 - bigx / (1600/3)`), decodes it on first use
+(cached, 256 areas) and picks the square. `TWM_AreaNameAtBig` gives "Area, Zone": the area's `Twm_areadb` name, plus
+the zone `TWM_FindZoneAtBigCoord` finds there (not repeated when it is the same name); no parent table is needed.
+`TWM_UpdateAreaName` (from `OnUpdate`, 20 Hz) sets the footer text while the mouse is over the map. The text
+(`<name>AreaText`, made by `TWM_AreaLabel`) sits at the footer's right, left of the WMO height slider and the
+coordinates; `TWMFrameTemplate:LayoutCoords` gives it the room that is left (up to `TWM_AREA_LABEL_WIDTH`, none below
+`TWM_AREA_LABEL_MIN_WIDTH`), so it never widens the window's least width. It has no option of its own.
+
+## The outline of an area (Shift, `AreaMap.lua`)
+
+While Shift is held (and the search popup is not open) `TWM_UpdateAreaOutline` (from `OnUpdate`) outlines the area under
+the cursor, or, with the cursor on a landmark (the blue exclamation mark, `sets/landmarks.lua`: its `onhover` sets
+`TWM_HoveredAreaID`, its userdata carries the AreaID), that landmark's area wherever the icon stands. A zone itself
+(an area that has a box of its own in `Twm_mapareas`, the ones the zone list shows) is not outlined, only the areas in it;
+areas with no parent that are not in the zone list (Gilneas, Gillijim's Isle, ...) are outlined like any other.
+
+`TWM_AreaContour(map, area)` makes the outline once per area (cached): the area's squares are collected from its tiles
+(`CellsOfArea`), `TraceRings` follows the border squares round into rings (several pieces and holes come out as several
+rings; edges run with the area on their right and a ring turns right where two pieces touch at a corner), `RingCorners`
+keeps the corners, `RoundCorners` rounds each one with a quadratic curve cutting at most `MAX_CORNER_CUT` (1) square off
+each side (the steps of a diagonal border join into one smooth line, long straight borders keep their corners), and
+`ThinRing` (Douglas-Peucker) thins the points out, coarser until at most `MAX_SEGMENTS` (1200) lines are left. The
+result is in the world frame's units (mini x, minus mini y), like `FlightPaths.lua`'s.
+
+Drawing follows `FlightPaths.lua`: pairs of Line objects (a dark one under a light one) on one world frame
+(`worldFrame`, above the flight paths' frame, well below the point icons') that is anchored to the ViewFrame and scaled
+with the zoom, so panning and zooming only move that one frame (`TWM_AreaOutline_OnPointsUpdate`, called from both
+places of `Points.lua` that call the flight paths' hook; `TWMPoints_GetCurrentView` gives the view for a new
+outline); the thickness is on-screen pixels, set again when the zoom changes. Lines are pooled.
+
+With the outline shown, a `GameTooltip` at the cursor (`ANCHOR_CURSOR`) names the area (white) and its zone (gold,
+`TWM_AreaNamesAtBig`; left out when it has the same name). It is not shown over a marker (`TWMTooltip` is visible: the
+marker has its own), nor over the header and the footer (their buttons have theirs). The landmark's own tooltip gets the
+zone as a second gold line from the set's `legendhint` (`TWM_ZoneNameAtBig`, which needs no area data and so works on
+every flavor).
+
+The fill (option `AreaFill`, Settings, Browser tab, off by default, offered only where `Twm_areagrid` exists): WoW cannot
+fill a polygon, so `BuildFill` makes the area of horizontal strips `FILL_STRIP_PX` (3) pixels high, each as wide as the
+area is along its middle line (the contour's edges cut with that line, even-odd, so pieces and holes come out right; the
+edges are sorted into 64 bands of y once per contour, `EdgeBins`, so a strip only looks at its own band) and drawn as a
+colored texture on the same world frame (pooled, at most `FILL_MAX_TEXTURES`). Only what the view shows and half a
+screen more above and below is made; `TWM_AreaOutline_OnPointsUpdate` makes it again when the view leaves that range or
+the zoom changes (the strip height is in pixels). Checked off-line on rings with a hole and a second piece (the filled
+area was exact).

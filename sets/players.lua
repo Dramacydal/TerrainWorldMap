@@ -33,6 +33,16 @@ local unitclasses = {};
 local playerfacing;
 local positiontime = 0;
 local PLAYER_POSITION_INTERVAL = 1/30; -- same as TWM_FOLLOW_INTERVAL (TerrainWorldMap.lua)
+local playermoving = false; -- the character was moving at the last of those updates
+
+-- Whether the character is moving (on foot, mounted, flying, in a vehicle). A speed the game hides counts as
+-- moving. (Also used by the coordinates in the footer, TWMFrameTemplate:UpdateCoords.)
+function TWM_IsPlayerMoving()
+    local speed = GetUnitSpeed("player");
+    if(not speed) then return false; end
+    if(issecretvalue and issecretvalue(speed)) then return true; end
+    return speed > 0;
+end
 
 local function UnitIcon(unit)
     return (Twm_UnitIcons or DEFAULT_UNIT_ICONS)[unit:match("^%a+")];
@@ -190,12 +200,19 @@ function set.internal.CreateEventFrame(frame)
     eventframe:SetScript("OnUpdate", function(self, elapsed)
         SetPlayerRotation();
 
-        -- and the player's place on the map, 30 times a second
+        -- and the player's place on the map, 30 times a second while the character moves (once more when it
+        -- has stopped). Not while it stands: the position does not change, and every C_Map.GetPlayerMapPosition
+        -- call makes the client build a table (about 1.9 KB: 56 KB a second at this rate); a jump to another
+        -- place is caught by the update twice a second (set.OnUpdate).
         if(unitlocations.player) then
             positiontime = positiontime + elapsed;
             if(positiontime >= PLAYER_POSITION_INTERVAL) then
                 positiontime = 0;
-                set.internal.OnWorldMapUpdateUnit("player", true);
+                local moving = TWM_IsPlayerMoving();
+                if(moving or playermoving) then
+                    playermoving = moving;
+                    set.internal.OnWorldMapUpdateUnit("player", true);
+                end
             end
         end
     end);
