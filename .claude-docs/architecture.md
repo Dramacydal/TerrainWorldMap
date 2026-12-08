@@ -587,16 +587,27 @@ has moved `TWM_PAN_REFRESH_PX`, the same distances as the icons' pan anchor in
 `Points.lua`; its group list dropdown and height slider are not offered. A city's WMOs are placed on the
 continent (per-ADT MODF, ADT coordinates), unlike a pure-WMO instance.
 
-## The custom tooltip (`TWMTooltip`)
+## The markers' tooltip (`TWMTooltip` rows -> `GameTooltip`)
 
-Not the Blizzard `GameTooltip` — a fully custom frame
-(`TWMTooltipTemplate`, `TerrainWorldMap.lua`) with its own pooled "line"
-button rows. It follows the cursor (`Points.lua`'s
-`TWMFrameViewFrame_UpdatePointTooltip`, repositioned every tick while any
-point is hovered) instead of a fixed XML anchor. Its row buttons must never
-call `EnableMouse(true)` (see gotchas.md) — they have no interaction of
-their own and doing so silently swallows clicks meant for whatever is under
-the tooltip (e.g. a map-drag).
+What is shown is the Blizzard `GameTooltip` (anchored `ANCHOR_CURSOR` to the first hovered marker, so it follows the
+cursor itself; the area tooltip of `AreaMap.lua` is the same one). It used to be a custom frame, which looked unlike
+the rest of the game's tooltips. The sets' legend functions (`setuplegend`, `legendhint`) are unchanged: they still
+fill the pooled rows of `TWMTooltip` (`TWMTooltipTemplate`, `TerrainWorldMap.lua`: a row has an `Icon` texture and a
+`Text`), a frame that is **never shown** now and only holds them. `TWMPoints_UpdateTooltip` (`Points.lua`) then
+`ShowMarkerTooltip`s the rows: the first one with `SetText` (the header font, as the area tooltip's name), the others
+with `AddLine`; each text gets a blank inline texture (`Icon-Blank.tga`, 22 x 16) in front that makes
+the room of the icon column and keeps the gold zone line and the hint rows aligned with the names. The inline
+texture came out a third wider in the header font than in the body font (names did not line up), so `SpacerEscape`
+measures it in each font (`GameTooltipHeaderText`, `GameTooltipText`; two widths, a straight line) and gives the escape
+the width that makes 22 there. Every marker name is a title (the first through `SetText`, the others `AddLine`d and
+given `GameTooltipHeaderText`, put back to `GameTooltipText` on `OnTooltipCleared`: `tooltip.nameRows` counts the
+name rows, the rest are hints in the body font); the row's icon is
+copied (`CopyRowIcon`: file or atlas, crop, tint, size) to a texture of ours laid over that room, anchored to the
+line's `GameTooltipTextLeftN` (an inline `|T|t` could not be tinted -- the landmark icons are -- nor cropped). The
+icon textures are children of `GameTooltip` and are hidden on its `OnTooltipCleared`. `tooltip.tipOwner` is the owner
+it was shown with: only a tooltip we own is hidden (the area tooltip's owner is the ViewFrame, so the two do not hide
+each other), and the window's `OnHide` takes it away. The area tooltip is not shown while a marker is hovered
+(`tooltip.points[1]`). The rows must still never call `EnableMouse(true)` (see gotchas.md).
 
 ## Leatrix Maps integration (`integrations/LeatrixMaps.lua`)
 

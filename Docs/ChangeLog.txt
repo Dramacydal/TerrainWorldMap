@@ -3,6 +3,8 @@ TerrainWorldMap ChangeLog
 ================
 2.5.1 (December 8, 2026)
 ----------------------------
+- Changed: the tooltips of the map markers are the game's own tooltips now (the same look as the area tooltip
+  and the rest of the game), with the marker's icon beside each name.
 - Added: "Fill the area outline" option (off by default): the area outlined with Shift held is filled too.
 - Added: hold Shift to see the outline of the area under the mouse (or of a landmark's area, with the mouse
   on the blue exclamation mark): smooth border, and a tooltip with the area's name and its zone's. A zone

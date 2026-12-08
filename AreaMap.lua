@@ -584,7 +584,7 @@ local function ShowContour(frame, contour)
 end
 
 -- The tooltip with the names of the area under the cursor and of its zone, shown with the outline. The
--- Blizzard GameTooltip, at the cursor (our own TWMTooltip belongs to the markers).
+-- Blizzard GameTooltip, at the cursor, like the markers' (Points.lua; they own it while one is hovered).
 local tooltipOwner, tooltipText;
 
 local function HideAreaTooltip()
@@ -658,7 +658,7 @@ function TWM_UpdateAreaOutline(frame, elapsed)
     -- The tooltip: for the area under the cursor, while its outline is shown; not over a marker (it has
     -- its own tooltip) nor over the header and footer (their buttons have theirs).
     local markerTooltip = _G[frame.hoverTooltip];
-    if(shownKey and area == cursorArea and not (markerTooltip and markerTooltip:IsShown())
+    if(shownKey and area == cursorArea and not (markerTooltip and markerTooltip.points and markerTooltip.points[1])
             and not _G[lm.."Header"]:IsMouseOver() and not _G[lm.."Footer"]:IsMouseOver()) then
         local name, zoneName = TWM_AreaNamesAtBig(map, bigx, bigy);
         if(name) then

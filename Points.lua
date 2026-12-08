@@ -533,12 +533,136 @@ function TWMPoints_AllocMobilePoint(frame, id)
     return f;
 end
 
-function TWMPoints_UpdateTooltip(frame, tooltip, point, op) 
+-- The markers' tooltip is the game's own GameTooltip, at the cursor. The sets' legend functions still fill
+-- the rows of the (never shown) TWMTooltip frame -- the icon, the text -- and ShowMarkerTooltip copies them
+-- into GameTooltip: the text with a blank inline texture in front (the room of the icon column), and the
+-- icon as a texture of ours laid over that room (an inline texture could not be tinted or cropped).
+local TOOLTIP_SPACER_PATH = "|TInterface\\AddOns\\TerrainWorldMap\\images\\Icons\\Icon-Blank:16:";
+local TOOLTIP_SPACER_WIDTH = 22;
+local tooltipIcons, tooltipIconFrame = {}, nil;
+
+-- The inline texture is not the same width in every font (the header line's was wider than the other lines'
+-- by a third: the names did not line up). So the width the escape is given is worked out for each font from
+-- what the font really makes of it: two widths measured, a straight line through them.
+local spacerMeasurer;
+local spacerEscapes = {};
+
+local function SpacerEscape(fontObject)
+    local key = fontObject or false;
+    local escape = spacerEscapes[key];
+    if(escape) then return escape; end
+
+    local width = TOOLTIP_SPACER_WIDTH;
+    if(fontObject) then
+        spacerMeasurer = spacerMeasurer or UIParent:CreateFontString(nil, "ARTWORK");
+        spacerMeasurer:SetFontObject(fontObject);
+        spacerMeasurer:SetText(TOOLTIP_SPACER_PATH .. "22|t");
+        local wide = spacerMeasurer:GetStringWidth();
+        spacerMeasurer:SetText(TOOLTIP_SPACER_PATH .. "11|t");
+        local narrow = spacerMeasurer:GetStringWidth();
+        local slope = (wide - narrow) / 11;
+        if(slope > 0.1) then
+            width = (TOOLTIP_SPACER_WIDTH - (wide - slope * 22)) / slope;
+            width = math.min(60, math.max(1, math.floor(width * 10 + 0.5) / 10));
+        end
+    end
+    escape = TOOLTIP_SPACER_PATH .. width .. "|t";
+    spacerEscapes[key] = escape;
+    return escape;
+end
+
+-- The lines given the title font (every marker name but the first, which SetText makes a title); the body
+-- font is put back when the tooltip is cleared, so another tooltip's line does not keep ours.
+local titleLines = {};
+
+local function HideTooltipIcons()
+    for _, texture in ipairs(tooltipIcons) do texture:Hide(); end
+    for i = #titleLines, 1, -1 do
+        _G["GameTooltipTextLeft" .. titleLines[i]]:SetFontObject(GameTooltipText);
+        titleLines[i] = nil;
+    end
+end
+
+local function TooltipIcon(i)
+    if(not tooltipIconFrame) then
+        tooltipIconFrame = CreateFrame("Frame", nil, GameTooltip);
+        GameTooltip:HookScript("OnTooltipCleared", HideTooltipIcons);
+    end
+    local texture = tooltipIcons[i];
+    if(not texture) then
+        texture = tooltipIconFrame:CreateTexture(nil, "OVERLAY");
+        tooltipIcons[i] = texture;
+    end
+    return texture;
+end
+
+-- Copies what a row's Icon shows (a texture file or an atlas, its crop and tint) to `texture`; false where it
+-- shows nothing (a hint row).
+local function CopyRowIcon(texture, icon)
+    local atlas = icon.GetAtlas and icon:GetAtlas();
+    if(atlas) then
+        texture:SetAtlas(atlas, false);
+    else
+        local file = icon:GetTexture();
+        if(not file) then return false; end
+        texture:SetTexture(file);
+        texture:SetTexCoord(icon:GetTexCoord());
+    end
+    texture:SetVertexColor(icon:GetVertexColor());
+    texture:SetSize(icon:GetWidth(), icon:GetHeight());
+    return true;
+end
+
+local function HideMarkerTooltip(tooltip)
+    local owner = tooltip.tipOwner;
+    tooltip.tipOwner = nil;
+    if(owner and GameTooltip:IsOwned(owner)) then GameTooltip:Hide(); end
+end
+
+local function ShowMarkerTooltip(tooltip)
+    local owner = tooltip.points[1];
+    GameTooltip:SetOwner(owner, "ANCHOR_CURSOR");
+    tooltip.tipOwner = owner;
+
+    local icons = 0;
+    for i = 1, tooltip.nextfree - 1 do
+        local row = tooltip.lines[i];
+        local text = row.Text:GetText() or "";
+        if(i == 1) then
+            GameTooltip:SetText(SpacerEscape(GameTooltipHeaderText) .. text, 1, 1, 1);
+        elseif(i <= tooltip.nameRows) then
+            -- the name of another marker under the cursor: a title as well
+            GameTooltip:AddLine(SpacerEscape(GameTooltipHeaderText) .. text, 1, 1, 1);
+            local lineIndex = GameTooltip:NumLines();
+            _G["GameTooltipTextLeft" .. lineIndex]:SetFontObject(GameTooltipHeaderText);
+            titleLines[#titleLines + 1] = lineIndex;
+        else
+            GameTooltip:AddLine(SpacerEscape(GameTooltipText) .. text, 1, 1, 1);
+        end
+
+        local texture = TooltipIcon(icons + 1);
+        if(CopyRowIcon(texture, row.Icon)) then
+            icons = icons + 1;
+            texture:ClearAllPoints();
+            texture:SetPoint("LEFT", _G["GameTooltipTextLeft" .. GameTooltip:NumLines()], "LEFT", (16 - texture:GetWidth()) / 2, 0);
+            texture:Show();
+        end
+    end
+    for i = icons + 1, #tooltipIcons do tooltipIcons[i]:Hide(); end
+    GameTooltip:Show();
+end
+
+function TWMPoints_UpdateTooltip(frame, tooltip, point, op)
     local dat = point.dat;
     local lm = frame:GetName();
 
     if(not tooltip.points) then
         tooltip.points = {};
+    end
+    if(not tooltip.hideHooked) then
+        -- the window going takes its tooltip with it
+        tooltip.hideHooked = true;
+        frame:HookScript("OnHide", function() HideMarkerTooltip(tooltip); end);
     end
 
     if(op == "add") then
@@ -571,11 +695,13 @@ function TWMPoints_UpdateTooltip(frame, tooltip, point, op)
     if(tooltip.points[1]) then
         local vf = GetViewFrame(lm);
         tooltip:Clear();
+        tooltip.nameRows = 0; -- the rows that are marker names (the rest are hints), see ShowMarkerTooltip
         for h,point in ipairs(tooltip.points) do
             local legendfunc = sets[point.dat.setname].setuplegend;
             if(legendfunc) then
                 local legend = tooltip:GetNext();
                 legendfunc(legend, env, point.dat);
+                tooltip.nameRows = tooltip.nameRows + 1;
             end
             -- tooltip:AddDataPoint(point.dat.name);
         end
@@ -603,9 +729,9 @@ function TWMPoints_UpdateTooltip(frame, tooltip, point, op)
                 if(not set.legendhintall) then hinted = true; end
             end
         end
-        tooltip:Show();
+        ShowMarkerTooltip(tooltip);
     else
-        tooltip:Hide();
+        HideMarkerTooltip(tooltip);
     end
 end
 
@@ -794,13 +920,6 @@ function TWMFrameViewFrame_UpdatePointTooltip(self)
 
     if(tp.knownshownlines == 0) then
         self.inpoint = nil;
-    else
-        -- Follow the cursor like a standard tooltip, instead of the fixed
-        -- bottom-right anchor set up in TerrainWorldMap.xml.
-        local scale = UIParent:GetEffectiveScale();
-        local cx, cy = GetCursorPosition();
-        tp:ClearAllPoints();
-        tp:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cx/scale + 16, cy/scale - 16);
     end
 end
 
