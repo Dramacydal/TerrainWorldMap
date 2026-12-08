@@ -166,6 +166,9 @@
 				if(self.inertia) then
 					TWMFrameViewFrame_OnInertia(self, elapsed);
 				end
+				if(self.zoomAnim) then
+					TWMFrameViewFrame_OnZoom(self, elapsed);
+				end
 				if(TWM_TileMoveDragUpdate) then
 					TWM_TileMoveDragUpdate(self);
 				end

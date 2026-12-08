@@ -4114,12 +4114,25 @@ TWM_ZOOM_MIN = 16;          -- pixels per tile, the least (see SetZoom)
 TWM_ZOOM_MAX_VIEWS = 3;     -- the most: a tile this many times the view's smaller side
 TWM_ZOOM_MAX_TILES = 3600;  -- the most textures the view may need at the least zoom
 
+-- The limits (pixels per tile) for a view of this size. Least: TWM_ZOOM_MIN, and no less than what keeps the
+-- textures the view needs (one per tile that fits, even where there is no terrain) under TWM_ZOOM_MAX_TILES: a
+-- big window cannot go as far out as a small one. Most: a tile is TWM_ZOOM_MAX_VIEWS times the view's smaller
+-- side (it was 2: a real tile is 533 yards, plenty wide for this to still show useful detail).
+function TWMFrameTemplate:GetZoomLimits(vfw, vfh)
+    local minZoom = math.max(TWM_ZOOM_MIN, math.ceil(math.sqrt(vfw * vfh / TWM_ZOOM_MAX_TILES)));
+    local maxZoom = math.max(minZoom, math.min(vfw, vfh) * TWM_ZOOM_MAX_VIEWS);
+    return minZoom, maxZoom;
+end
+
 -- `anchorX`, `anchorY`: the point of the view (pixels from its top left) that stays where it is while the
 -- zoom changes; the middle of the view where not given.
 function TWMFrameTemplate:SetZoom(z, nocenter, skipPointsRefresh, anchorX, anchorY)
     local textureno = 1;
     local lm = self:GetName();
     local vf = _G[lm.."ViewFrame"];
+
+    -- a zoom set from elsewhere (a fit, a new map, a resize) ends the smooth zoom under way, if any
+    if(not self.zoomStepping) then self.zoomTarget = nil; end
 
     -- ViewFrame briefly reports 0 (or reads back a stale/degenerate size)
     -- while the frame's layout is still settling -- e.g. right after a
@@ -4129,12 +4142,7 @@ function TWMFrameTemplate:SetZoom(z, nocenter, skipPointsRefresh, anchorX, ancho
     if(vfw <= 0 or vfh <= 0) then
         return;
     end
-    -- The limits (pixels per tile). Least: TWM_ZOOM_MIN, and no less than what keeps the textures the view needs
-    -- (one per tile that fits, even where there is no terrain) under TWM_ZOOM_MAX_TILES: a big window cannot go
-    -- as far out as a small one. Most: a tile is TWM_ZOOM_MAX_VIEWS times the view's smaller side (it was 2: a
-    -- real tile is 533 yards, plenty wide for this to still show useful detail).
-    local minZoom = math.max(TWM_ZOOM_MIN, math.ceil(math.sqrt(vfw * vfh / TWM_ZOOM_MAX_TILES)));
-    local maxZoom = math.max(minZoom, math.min(vfw, vfh) * TWM_ZOOM_MAX_VIEWS);
+    local minZoom, maxZoom = self:GetZoomLimits(vfw, vfh);
     z = math.min(maxZoom, math.max(z, minZoom));
 
     self.wzoom = math.floor(vfw/z)+1;
@@ -4204,23 +4212,85 @@ end
 -- sees a change of size by its ratio, so a step is a ratio, not a number of pixels.
 TWM_ZOOM_STEP = 1.25;
 
+-- The zoom does not jump to the new size but runs to it (TWMFrameViewFrame_OnZoom): TWM_ZOOM_SMOOTH is how fast
+-- (per second: the distance left, in the ratio of sizes, falls by e^-16 a second, so ~0.2 s for a step); 0
+-- turns it off. A frame that takes longer than TWM_ZOOM_SLOW_MS (a lot of tiles and markers to redo) cannot look
+-- smooth, so the zoom goes to its end at once.
+TWM_ZOOM_SMOOTH = 16;
+TWM_ZOOM_SLOW_MS = 40;
+TWM_ZOOM_SLOW_FRAMES = 2; -- slow frames in a row (the first of a run does not count: it makes the textures)
+
 -- Zooms by `steps` steps (negative: out); with `atCursor` the point of the map under the mouse stays under it.
+-- Steps in a row add up: the target is `zoomTarget` while the zoom is still running to it.
 function TWMFrameTemplate:ZoomBy(steps, atCursor)
-    local zoom = self:GetZoom();
+    local vf = _G[self:GetName().."ViewFrame"];
+    local vfw, vfh = vf:GetWidth(), vf:GetHeight();
+    if(vfw <= 0 or vfh <= 0) then return; end
+
+    local zoom = self.zoomTarget or self:GetZoom();
     -- whole pixels per tile, and always at least one pixel of change
     local newZoom = math.floor(zoom * TWM_ZOOM_STEP ^ steps + 0.5);
     if(newZoom == math.floor(zoom + 0.5)) then newZoom = newZoom + (steps > 0 and 1 or -1); end
+    local minZoom, maxZoom = self:GetZoomLimits(vfw, vfh);
+    newZoom = math.min(maxZoom, math.max(newZoom, minZoom));
 
+    -- (in follow mode the view is kept on the player, in its middle: zooming about the middle keeps the player
+    -- put; about the cursor, the next follow tick would pull the view back)
     local anchorX, anchorY;
-    if(atCursor) then
-        local vf = _G[self:GetName().."ViewFrame"];
-        if(vf:IsMouseOver()) then
-            local scale = vf:GetEffectiveScale();
-            local cx, cy = GetCursorPosition();
-            anchorX, anchorY = cx / scale - vf:GetLeft(), vf:GetTop() - cy / scale;
-        end
+    if(atCursor and not self.followMode and vf:IsMouseOver()) then
+        local scale = vf:GetEffectiveScale();
+        local cx, cy = GetCursorPosition();
+        anchorX, anchorY = cx / scale - vf:GetLeft(), vf:GetTop() - cy / scale;
     end
-    self:SetZoom(newZoom, nil, nil, anchorX, anchorY);
+
+    if(TWM_ZOOM_SMOOTH <= 0) then
+        self:SetZoom(newZoom, nil, nil, anchorX, anchorY);
+        return;
+    end
+    if(not self.zoomTarget) then self.zoomFrames, self.zoomSlow = nil, nil; end -- a new run
+    self.zoomTarget, self.zoomAnchorX, self.zoomAnchorY = newZoom, anchorX, anchorY;
+    vf.zoomAnim = true;
+end
+
+-- Every frame while the zoom runs to `zoomTarget` (the view's OnUpdate). The sizes are blended by their ratio
+-- (so a step looks the same size by size whatever the zoom is), the anchor point stays under the mouse.
+function TWMFrameViewFrame_OnZoom(self, elapsed)
+    local parent = self:GetParent();
+    local target = parent.zoomTarget;
+    if(not target) then
+        self.zoomAnim = nil;
+        return;
+    end
+
+    local zoom = parent:GetZoom();
+    local share = 1 - math.exp(-TWM_ZOOM_SMOOTH * elapsed);
+    local z = math.exp(math.log(zoom) + (math.log(target) - math.log(zoom)) * share);
+    local last = math.abs(math.log(target / z)) < 0.004;
+    if(last) then z = target; end
+
+    local started = debugprofilestop();
+    parent.zoomStepping = true;
+    parent:SetZoom(z, nil, nil, parent.zoomAnchorX, parent.zoomAnchorY);
+
+    -- frames that take too long, several in a row, cannot look smooth: go to the end at once
+    local frames = (parent.zoomFrames or 0) + 1;
+    parent.zoomFrames = frames;
+    if(frames > 1 and debugprofilestop() - started > TWM_ZOOM_SLOW_MS) then
+        parent.zoomSlow = (parent.zoomSlow or 0) + 1;
+    else
+        parent.zoomSlow = 0;
+    end
+    if(not last and parent.zoomSlow >= TWM_ZOOM_SLOW_FRAMES) then
+        parent:SetZoom(target, nil, nil, parent.zoomAnchorX, parent.zoomAnchorY);
+        last = true;
+    end
+    parent.zoomStepping = nil;
+
+    if(last) then
+        parent.zoomTarget, self.zoomAnim = nil, nil;
+        parent.zoomFrames, parent.zoomSlow = nil, nil;
+        parent:UpdateDropDown2();
+    end
 end
 
 function TWMFrameTemplate:GetZoom()
@@ -4517,7 +4587,7 @@ function TWMFrameTemplate:SetLocation(x,y,forceupdate,forcePointsUpdate)
 
     -- set zone text (reads opt.Location, so after it is updated; follow mode
     -- refreshes it on its own slower timer)
-    if(not vf.dragme and not vf.inertia and not self.followMoving) then
+    if(not vf.dragme and not vf.inertia and not self.zoomTarget and not self.followMoving) then
         self:UpdateDropDown2();
     end
 

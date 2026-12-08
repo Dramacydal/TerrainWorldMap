@@ -602,6 +602,19 @@ the view never needs more than `TWM_ZOOM_MAX_TILES` (3600) textures (the pool ma
 terrain or not: `sqrt(width * height / 3600)`; Azeroth is ~58 tiles tall); most `TWM_ZOOM_MAX_VIEWS` (3) times the
 view's smaller side (it was 2; one minimap texel is ~2 yards, so far in, the tiles are blocks).
 
+The zoom runs to its size instead of jumping (`TWM_ZOOM_SMOOTH`, 16 a second; 0 turns it off). `ZoomBy` only sets
+`frame.zoomTarget` (steps in a row add up, clamped by `GetZoomLimits`) and the anchor, and flags the view
+(`vf.zoomAnim`); the view's `OnUpdate` calls `TWMFrameViewFrame_OnZoom` every frame: the zoom moves a share of the
+way to the target in the ratio of sizes (`log` space, so every step looks alike), through `SetZoom` (the `zoomStepping`
+flag keeps `SetZoom` from taking its own call for an outside one: any other `SetZoom` -- a fit, a new map, a resize
+-- ends the run), and snaps to the target when within 0.4%. `SetLocation` leaves the zone drop-down alone while
+`zoomTarget` is set; it is updated at the end. Each frame is a full re-layout of tiles and markers, so one that takes
+longer than `TWM_ZOOM_SLOW_MS` (40 ms), `TWM_ZOOM_SLOW_FRAMES` (2) in a row, the first frame of a run not counted (it makes the
+textures), sends the zoom to its end at once (the inertia has no such guard: its frames are cheap -- no re-layout, the
+markers ride the pan anchor). In follow mode the
+wheel zooms about the middle of the view, where the player is kept (about the cursor, the follow tick -- 30 a second --
+would pull the view back and jerk).
+
 ## Map inertia (option `MapInertia`)
 
 A drag let go while the map is still moving fast goes on by itself and slows down (Settings, Browser tab, on by
