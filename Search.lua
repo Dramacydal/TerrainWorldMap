@@ -1,5 +1,6 @@
 -- Search by name: the magnifier button in the header (right of "Goto Player") opens a small
--- drop-down with an input field; under it, up to TWM_SEARCH_MAX_RESULTS matches by name -- zones,
+-- drop-down with an input field; under it, the first TWM_SEARCH_MAX_RESULTS matches by name (a scroll
+-- bar above TWM_SEARCH_VISIBLE_ROWS of them) -- zones,
 -- capitals, landmarks (the named points of interest), flight masters, dungeons and raids (their
 -- entrances; maps that have none are listed as maps), boats and zeppelins (their docks). A click on
 -- a result (or Enter for the selected one) centers the window on it, on its map.
@@ -8,8 +9,11 @@
 -- drop-down is opened: the enemy faction's flight masters and the hidden (development, season)
 -- maps follow their options, and the names are the live ones, in the client's own locale.
 
-TWM_SEARCH_MAX_RESULTS = 15;
+TWM_SEARCH_MAX_RESULTS = 50; -- matches kept; the list shows TWM_SEARCH_VISIBLE_ROWS of them, a scroll bar the rest
+TWM_SEARCH_VISIBLE_ROWS = 15;
 
+local SCROLLBAR_WIDTH = 10;
+local WHEEL_ROWS = 3; -- rows a notch of the mouse wheel scrolls
 local ROW_HEIGHT = 20;
 local POPUP_WIDTH = 270;
 local PAD = 6;
@@ -308,10 +312,55 @@ local function GoTo(frame, entry)
     end
 end
 
+-- `popup.selected` is the index into all the results; the rows show the VISIBLE_ROWS of them from
+-- `popup.offset` + 1 on.
 local function UpdateSelection(popup)
     for i, row in ipairs(popup.rows) do
-        row.selection:SetShown(i == popup.selected and row:IsShown());
+        row.selection:SetShown(popup.offset + i == popup.selected and row:IsShown());
     end
+end
+
+-- Fills the rows (and the scroll bar) for the part of the results at `popup.offset`.
+local function ShowRows(popup)
+    local total = #popup.results;
+    local scrollable = total > TWM_SEARCH_VISIBLE_ROWS;
+
+    for i, row in ipairs(popup.rows) do
+        local entry = popup.results[popup.offset + i];
+        row.entry = entry;
+        row:SetShown(entry ~= nil);
+        row:SetWidth(POPUP_WIDTH - 2 * PAD - (scrollable and (SCROLLBAR_WIDTH + 4) or 0));
+        if(entry) then
+            local icon = entry.icon;
+            row.icon:SetTexture(icon[1], nil, nil, icon[2]);
+            row.icon:SetVertexColor(icon[3] or 1, icon[4] or 1, icon[5] or 1, 1);
+            row.text:SetText(entry.label or entry.name);
+        end
+    end
+
+    local slider = popup.slider;
+    if(scrollable) then
+        local trackHeight = TWM_SEARCH_VISIBLE_ROWS * ROW_HEIGHT;
+        slider.updating = true; -- (so that setting the value here is not taken for a drag)
+        slider:SetMinMaxValues(0, total - TWM_SEARCH_VISIBLE_ROWS);
+        slider:SetValue(popup.offset);
+        slider.thumb:SetHeight(math.max(16, trackHeight * TWM_SEARCH_VISIBLE_ROWS / total));
+        slider.updating = false;
+        slider:Show();
+    else
+        slider:Hide();
+    end
+
+    UpdateSelection(popup);
+end
+
+-- Scrolls the rows by `delta` (negative: up), as far as there is more.
+local function Scroll(popup, delta)
+    local maxOffset = math.max(0, #popup.results - TWM_SEARCH_VISIBLE_ROWS);
+    local offset = math.min(maxOffset, math.max(0, popup.offset + delta));
+    if(offset == popup.offset) then return; end
+    popup.offset = offset;
+    ShowRows(popup);
 end
 
 -- Redoes the result rows for what is typed in the field.
@@ -322,24 +371,13 @@ local function UpdateResults(popup)
     local results = TWM_SearchFind(text);
     popup.results = results;
     popup.selected = #results > 0 and 1 or nil;
-
-    for i, row in ipairs(popup.rows) do
-        local entry = results[i];
-        row.entry = entry;
-        row:SetShown(entry ~= nil);
-        if(entry) then
-            local icon = entry.icon;
-            row.icon:SetTexture(icon[1], nil, nil, icon[2]);
-            row.icon:SetVertexColor(icon[3] or 1, icon[4] or 1, icon[5] or 1, 1);
-            row.text:SetText(entry.label or entry.name);
-        end
-    end
+    popup.offset = 0;
+    ShowRows(popup);
 
     local empty = strtrim(text) ~= "" and #results == 0;
     popup.empty:SetShown(empty);
-    local lines = #results + (empty and 1 or 0);
+    local lines = math.min(#results, TWM_SEARCH_VISIBLE_ROWS) + (empty and 1 or 0);
     popup:SetHeight(2 * PAD + EDIT_HEIGHT + (lines > 0 and (4 + lines * ROW_HEIGHT) or 0));
-    UpdateSelection(popup);
 end
 
 local function Choose(popup, entry)
@@ -369,7 +407,7 @@ local function CreateRow(popup, i)
     row.text:SetWordWrap(false);
 
     row:SetScript("OnEnter", function(self)
-        popup.selected = i;
+        popup.selected = popup.offset + i;
         UpdateSelection(popup);
     end);
     row:SetScript("OnClick", function(self) Choose(popup, self.entry); end);
@@ -380,7 +418,14 @@ local function Move(popup, step)
     local count = #popup.results;
     if(count == 0) then return; end
     popup.selected = ((popup.selected or 1) - 1 + step) % count + 1;
-    UpdateSelection(popup);
+
+    -- the selected row stays in view
+    if(popup.selected <= popup.offset) then
+        popup.offset = popup.selected - 1;
+    elseif(popup.selected > popup.offset + TWM_SEARCH_VISIBLE_ROWS) then
+        popup.offset = popup.selected - TWM_SEARCH_VISIBLE_ROWS;
+    end
+    ShowRows(popup);
 end
 
 local function CreatePopup(button)
@@ -420,10 +465,39 @@ local function CreatePopup(button)
     popup.empty:SetPoint("TOPLEFT", popup, "TOPLEFT", PAD + 4, -(PAD + EDIT_HEIGHT + 4 + 4));
     popup.empty:SetText(TWM_SEARCH_NO_RESULTS);
 
-    popup.rows, popup.results = {}, {};
-    for i = 1, TWM_SEARCH_MAX_RESULTS do
+    popup.rows, popup.results, popup.offset = {}, {}, 0;
+    for i = 1, TWM_SEARCH_VISIBLE_ROWS do
         popup.rows[i] = CreateRow(popup, i);
     end
+
+    -- the scroll bar, at the right of the rows: shown only when there are more results than rows. A plain
+    -- Slider (the Blizzard scroll bar templates differ from client to client).
+    local slider = CreateFrame("Slider", nil, popup);
+    slider:SetOrientation("VERTICAL");
+    slider:SetSize(SCROLLBAR_WIDTH, TWM_SEARCH_VISIBLE_ROWS * ROW_HEIGHT);
+    slider:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -(PAD + 1), -(PAD + EDIT_HEIGHT + 4));
+    slider:SetValueStep(1);
+    if(slider.SetObeyStepOnDrag) then slider:SetObeyStepOnDrag(true); end
+    slider:SetMinMaxValues(0, 1);
+    slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8");
+    slider.thumb = slider:GetThumbTexture();
+    slider.thumb:SetSize(SCROLLBAR_WIDTH, 24);
+    slider.thumb:SetVertexColor(0.6, 0.6, 0.6, 0.9);
+    slider.track = slider:CreateTexture(nil, "BACKGROUND");
+    slider.track:SetAllPoints();
+    slider.track:SetColorTexture(1, 1, 1, 0.08);
+    slider:SetScript("OnValueChanged", function(self, value)
+        if(self.updating) then return; end
+        popup.offset = math.floor(value + 0.5);
+        ShowRows(popup);
+    end);
+    slider:Hide();
+    popup.slider = slider;
+
+    popup:EnableMouseWheel(true);
+    popup:SetScript("OnMouseWheel", function(self, delta)
+        Scroll(self, delta > 0 and -WHEEL_ROWS or WHEEL_ROWS);
+    end);
 
     edit:SetScript("OnTextChanged", function() UpdateResults(popup); end);
     edit:SetScript("OnEscapePressed", function() popup:Hide(); end);

@@ -4,8 +4,9 @@ TerrainWorldMap ChangeLog
 2.6.0 (December 8, 2026)
 ----------------------------
 - Added: search by name (the magnifier in the browser window's header): zones, capitals, landmarks, flight
-  masters, dungeons, raids, battlegrounds and other maps, boat and zeppelin docks. A click opens the place and
-  centers it, with gold rings closing in on it. Places with the same name are told apart by continent and zone.
+  masters, dungeons, raids, battlegrounds and other maps, boat and zeppelin docks (up to 50 results, with a
+  scroll bar). A click opens the place and centers it, with gold rings closing in on it. Places with
+  the same name are told apart by continent and zone.
 - Added: the name of the area under the mouse ("Area, Zone") in the browser window's footer.
 - Added: hold Shift to outline the area under the mouse, or a landmark's area, with its name and zone in a
   tooltip. "Fill the area outline" option (off by default) fills it too.

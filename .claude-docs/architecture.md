@@ -808,7 +808,11 @@ now): new helpers there are better made fields of `TWMFrameTemplate` or of a tab
 The magnifier button `TWMFrameSearchButton` (header, right of `TWMFramePlayerJumpButton`; `TWM_LayoutHeader` counts its
 width in the one-row dropdown width) calls `TWM_SearchToggle`, which builds the popup `TWMFrameSearchFrame` on first
 use: a child of the window in the DIALOG strata (not a Blizzard_Menu: a menu cannot keep an input field with the
-keyboard focus), an `InputBoxTemplate` EditBox and `TWM_SEARCH_MAX_RESULTS` (15) row buttons (marker icon + name).
+keyboard focus), an `InputBoxTemplate` EditBox and `TWM_SEARCH_VISIBLE_ROWS` (15) row buttons (marker icon + name) that show a window
+into up to `TWM_SEARCH_MAX_RESULTS` (50) results: `popup.offset` is the first shown, `popup.selected` an index into
+all of them (the arrow keys move it and scroll to keep it in view, wrapping round), `ShowRows` fills the rows. Above 15
+results a plain `Slider` (no Blizzard scroll bar template: they differ between clients) sits at the rows' right, the
+rows get narrower, and the mouse wheel over the popup scrolls (`WHEEL_ROWS` = 3).
 `frame.searchOpen` (set by the popup's OnShow/OnHide) keeps the controls and the window from fading
 (`TWM_MouseWanted`); the popup ignores the parent's alpha. It closes on Escape, a choice, the button, and a click
 elsewhere (`GLOBAL_MOUSE_DOWN`, registered under pcall: not in every client).
