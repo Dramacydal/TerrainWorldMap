@@ -938,7 +938,7 @@ marker has its own), nor over the header and the footer (their buttons have thei
 zone as a second gold line from the set's `legendhint` (`TWM_ZoneNameOfAreaAtBig`: the area's own zone from
 `Twm_areazones`, else the position's, `TWM_ZoneNameAtBig`, which needs no area data).
 
-The fill (option `AreaFill`, Settings, Browser tab, off by default, offered only where `Twm_areagrid` exists): WoW cannot
+The fill (option `AreaFill`, Settings, Browser tab, on by default (only an explicit `false` turns it off), offered only where `Twm_areagrid` exists): WoW cannot
 fill a polygon, so `BuildFill` makes the area of horizontal strips `FILL_STRIP_PX` (3) pixels high, each as wide as the
 area is along its middle line (the contour's edges cut with that line, even-odd, so pieces and holes come out right; the
 edges are sorted into 64 bands of y once per contour, `EdgeBins`, so a strip only looks at its own band) and drawn as a

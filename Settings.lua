@@ -211,8 +211,8 @@ AddCheckbox(browserTab, "ShowCoordinates", TWM_OPTIONS_SHOW_COORDINATES, TWM_TOO
 
 -- (only where the flavor has the area data: Twm_areagrid, Data_<Flavor>/mapdata_area_grid.lua)
 if(Twm_areagrid) then
-    AddCheckbox(browserTab, "AreaFill", TWM_OPTIONS_AREA_FILL, TWM_TOOLTIP_OPT_AREAFILL, false,
-        GlobalOptionGetter("AreaFill", false),
+    AddCheckbox(browserTab, "AreaFill", TWM_OPTIONS_AREA_FILL, TWM_TOOLTIP_OPT_AREAFILL, true,
+        GlobalOptionGetter("AreaFill", true),
         function(value) TWMOption.AreaFill = value; end);
 end
 

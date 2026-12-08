@@ -4,27 +4,20 @@ TerrainWorldMap ChangeLog
 3.0.0 (December 8, 2026)
 ----------------------------
 - Added: search by name (the magnifier in the browser window's header): zones, capitals, landmarks, flight
-  masters, dungeons, raids, battlegrounds and other maps, boat and zeppelin docks (up to 50 results, with a
-  scroll bar). A click opens the place and centers it, with gold rings closing in on it. Places with
-  the same name are told apart by continent and zone.
-- Added: the name of the area under the mouse ("Area, Zone") in the browser window's footer.
-- Added: hold Shift to outline the area under the mouse, or a landmark's area, with its name and zone in a
-  tooltip. "Fill the area outline" option (off by default) fills it too.
-- Added: the tooltip of a landmark names its zone.
-- Added: "Show coordinates" option (off by default): your coordinates and those under the cursor in the footer.
-- Added: your corpse is marked on the browser map while you run back to it as a ghost.
-- Added: boat and zeppelin docks on the browser map. Hover one to see its route, click it to go to the other end.
-  "Show Transports" switches them off.
-- Added: TomTom integration (Integrations settings tab, shown when TomTom is installed): its waypoints are shown
-  on the browser map and work as on the World Map.
-- Added: "Opacity mode" option for the browser window: always, or only while the mouse is away.
-- Changed: the opacity slider is also in the gear button's menu.
+  masters, dungeons, raids, battlegrounds and boat docks; up to 50 results, with a scroll bar. Places with the
+  same name are told apart by continent and zone. A click centers the map on the place and rings it in gold.
+- Added: the area under the mouse: its name and zone in the footer; hold Shift to outline it, with a tooltip
+  (filled too; "Fill the area outline" switches that off). A landmark's tooltip names its zone.
+- Added: smooth zoom. A step is 25% more or less, the wheel zooms towards the cursor (towards the player in
+  follow mode), and the zoom range is wider.
 - Added: "Map inertia" option (on by default): a quick drag keeps the map gliding after you let go.
-- Changed: zooming the browser window steps by a ratio (each step is 25% more or less) instead of a fixed number
-  of pixels, and the mouse wheel zooms towards the cursor (towards you, in follow mode), smoothly. The zoom range is
-  wider both ways.
-- Changed: map marker tooltips are the game's own tooltips now. New "Tooltip position" option (Map Markers):
-  top left (default), top right, bottom left, bottom right or above the cursor.
+- Added: boat and zeppelin docks on the browser map: hover one for its route, click it to go to the other end.
+  "Show Transports" switches them off.
+- Added: TomTom integration (Integrations settings tab): its waypoints are shown on the browser map.
+- Added: your corpse is marked on the browser map while you run back to it as a ghost.
+- Added: "Show coordinates" option: your coordinates and those under the cursor in the footer.
+- Added: "Opacity mode" option for the browser window: always, or only while the mouse is away.
+- Changed: map marker tooltips are the game's own now. New "Tooltip position" option (Map Markers).
 
 2.5.0 (November 28, 2026)
 ----------------------------

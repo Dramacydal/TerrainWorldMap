@@ -589,7 +589,7 @@ local function ShowContour(frame, contour)
     PlaceWorldFrame(frame, x, y);
     worldFrame:Show();
 
-    if(TWMOption.AreaFill) then
+    if(TWMOption.AreaFill ~= false) then -- on by default: only an explicit false turns it off
         BuildFill(frame, contour, y, frame:GetZoom());
     else
         HideFill();
