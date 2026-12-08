@@ -4,7 +4,9 @@ TerrainWorldMap ChangeLog
 2.5.1 (December 8, 2026)
 ----------------------------
 - Changed: the tooltips of the map markers are the game's own tooltips now (the same look as the area tooltip
-  and the rest of the game), with the marker's icon beside each name.
+  and the rest of the game), with the marker's icon beside each name. New "Tooltip position" option (Map
+  Markers in the settings, for the area tooltip too): top left of the cursor (the default), top right, bottom left, bottom right, or
+  above the cursor.
 - Added: "Fill the area outline" option (off by default): the area outlined with Shift held is filled too.
 - Added: hold Shift to see the outline of the area under the mouse (or of a landmark's area, with the mouse
   on the blue exclamation mark): smooth border, and a tooltip with the area's name and its zone's. A zone
@@ -17,7 +19,8 @@ TerrainWorldMap ChangeLog
   opens a field with up to 15 matches by name - zones, capitals, landmarks, flight masters, dungeons and
   raids, battlegrounds and other maps, boat and zeppelin docks - each with the icon of its marker. A click
   on a result (or Enter for the selected one, the arrow keys move the selection) opens its map and centers
-  it, and three gold rings close in on the spot to show where it is. Case does not matter.
+  it, and (except for a zone) three gold rings close in on the spot to show where it is. Case does not
+  matter.
 - Changed: the footer's zoom button has another icon (a spyglass).
 - Added: "Show coordinates" option (off by default). A text at the right end of the browser window's
   footer shows your coordinates in the zone you are in and, while the mouse is over the map, right after

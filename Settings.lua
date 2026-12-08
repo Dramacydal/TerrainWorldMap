@@ -276,6 +276,17 @@ AddSlider(browserTab, "IconSize", TWM_OPTIONS_ICONSIZE, TWM_TOOLTIP_OPT_ICONSIZE
         if(TWMFrame) then TWMPoints_Update(TWMFrame); end
     end);
 
+-- where a marker's tooltip (and the area tooltip) is drawn, relative to the cursor (TOOLTIP_CORNERS, Points.lua)
+AddDropdown(browserTab, "TooltipPosition", TWM_OPTIONS_TOOLTIP_POSITION, TWM_TOOLTIP_OPT_TOOLTIPPOSITION, TWM_TOOLTIP_POSITION_DEFAULT, {
+        {"TOPLEFT", TWM_OPTIONS_TOOLTIP_POS_TOPLEFT},
+        {"TOPRIGHT", TWM_OPTIONS_TOOLTIP_POS_TOPRIGHT},
+        {"BOTTOMLEFT", TWM_OPTIONS_TOOLTIP_POS_BOTTOMLEFT},
+        {"BOTTOMRIGHT", TWM_OPTIONS_TOOLTIP_POS_BOTTOMRIGHT},
+        {"CURSOR", TWM_OPTIONS_TOOLTIP_POS_CURSOR},
+    },
+    GlobalOptionGetter("TooltipPosition", TWM_TOOLTIP_POSITION_DEFAULT),
+    function(value) TWMOption.TooltipPosition = value; end);
+
 -- Flight paths
 
 AddHeader(browserTab, TWM_OPTIONS_GROUP_FLIGHTPATHS);

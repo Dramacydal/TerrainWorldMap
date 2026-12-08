@@ -619,9 +619,41 @@ local function HideMarkerTooltip(tooltip)
     if(owner and GameTooltip:IsOwned(owner)) then GameTooltip:Hide(); end
 end
 
+-- Where the tooltip is drawn (the option "Tooltip position"): the corner of the tooltip that is held at a
+-- distance from the cursor, and which way that distance goes. "CURSOR" (above the cursor) is the game's own
+-- ANCHOR_CURSOR, which follows the cursor itself; the others are placed from here, every tick.
+TWM_TOOLTIP_POSITION_DEFAULT = "TOPLEFT";
+local TOOLTIP_CORNERS = {
+    -- (the pointer's arrow is to the right of and below its tip: to the right the tooltip is kept clear of it)
+    TOPLEFT = {"BOTTOMRIGHT", -4, 4},
+    TOPRIGHT = {"BOTTOMLEFT", 4, 4},
+    BOTTOMLEFT = {"TOPRIGHT", -4, -4},
+    BOTTOMRIGHT = {"TOPLEFT", 24, -24},
+};
+
+local function TooltipCorner()
+    return TOOLTIP_CORNERS[TWMOption and TWMOption.TooltipPosition or TWM_TOOLTIP_POSITION_DEFAULT];
+end
+
+-- Placing a cursor tooltip (the markers', and the area tooltip's in AreaMap.lua): TWM_PlaceTooltip is also
+-- called every tick while one is shown, the corner positions follow the cursor from there.
+function TWM_PlaceTooltip(owner)
+    local corner = TooltipCorner();
+    if(not corner or not owner or not GameTooltip:IsOwned(owner)) then return; end
+    local scale = UIParent:GetEffectiveScale();
+    local cx, cy = GetCursorPosition();
+    GameTooltip:ClearAllPoints();
+    GameTooltip:SetPoint(corner[1], UIParent, "BOTTOMLEFT", cx / scale + corner[2], cy / scale + corner[3]);
+end
+
+function TWM_SetTooltipOwner(owner)
+    GameTooltip:SetOwner(owner, TooltipCorner() and "ANCHOR_NONE" or "ANCHOR_CURSOR");
+    TWM_PlaceTooltip(owner);
+end
+
 local function ShowMarkerTooltip(tooltip)
     local owner = tooltip.points[1];
-    GameTooltip:SetOwner(owner, "ANCHOR_CURSOR");
+    TWM_SetTooltipOwner(owner);
     tooltip.tipOwner = owner;
 
     local icons = 0;
@@ -920,6 +952,8 @@ function TWMFrameViewFrame_UpdatePointTooltip(self)
 
     if(tp.knownshownlines == 0) then
         self.inpoint = nil;
+    else
+        TWM_PlaceTooltip(tp.tipOwner);
     end
 end
 

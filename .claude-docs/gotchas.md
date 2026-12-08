@@ -1056,3 +1056,14 @@ caught by the update twice a second. The footer coordinates (`TWMFrameTemplate:U
 suspect like this: `/run collectgarbage(); local c=collectgarbage("count"); for i=1,200 do f() end;
 print((collectgarbage("count")-c)*1024/200)`. (The result of `TWM_GetUnitContinentPosition`'s map lookup is cached per
 map ID too, `TWM_ResolveUnitMap`, as a map that is not a zone of ours made it a `GetMapInfo` call per parent.)
+
+## An inline `|T...|t` texture is not the same width in every tooltip font
+
+The marker tooltip (`ShowMarkerTooltip`, `Points.lua`) keeps a column for the marker's icon with a blank inline texture in
+front of each line (`|TInterface\AddOns\TerrainWorldMap\images\Icons\Icon-Blank:16:22|t`). In the first line, a title
+(`SetText`, `GameTooltipHeaderText`), the same escape came out about a third wider than in the body lines
+(`AddLine`, `GameTooltipText`): the names did not line up (seen on the screenshot, 8 px off). `SpacerEscape` measures
+the escape in each font on a scratch FontString (two widths, a straight line) and gives it the width that makes 22 there.
+Any further text style in that tooltip needs its own measure (a name line that is `AddLine`d and given the title
+font with `SetFontObject` uses the title's, and the font is put back on `OnTooltipCleared`, or the next tooltip keeps it).
+An inline texture cannot be tinted or cropped in every client: the icon itself is a texture of ours over the blank.

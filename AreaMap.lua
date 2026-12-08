@@ -600,7 +600,7 @@ local function ShowAreaTooltip(view, name, zoneName)
         return;
     end
     tooltipOwner, tooltipText = view, text;
-    GameTooltip:SetOwner(view, "ANCHOR_CURSOR");
+    TWM_SetTooltipOwner(view); -- at the place the "Tooltip position" option says (Points.lua)
     GameTooltip:SetText(name, 1, 1, 1);
     if(zoneName) then GameTooltip:AddLine(zoneName, 1, 0.82, 0); end
     GameTooltip:Show();
@@ -624,6 +624,9 @@ function TWM_UpdateAreaOutline(frame, elapsed)
         HideOutline();
         return;
     end
+
+    -- the tooltip follows the cursor every frame (the rest is looked at 20 times a second)
+    if(tooltipOwner) then TWM_PlaceTooltip(tooltipOwner); end
 
     frame.outlineElapsed = (frame.outlineElapsed or 0) + elapsed;
     if(shownKey and frame.outlineElapsed < UPDATE_INTERVAL) then return; end

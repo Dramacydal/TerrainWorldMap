@@ -589,8 +589,13 @@ continent (per-ADT MODF, ADT coordinates), unlike a pure-WMO instance.
 
 ## The markers' tooltip (`TWMTooltip` rows -> `GameTooltip`)
 
-What is shown is the Blizzard `GameTooltip` (anchored `ANCHOR_CURSOR` to the first hovered marker, so it follows the
-cursor itself; the area tooltip of `AreaMap.lua` is the same one). It used to be a custom frame, which looked unlike
+What is shown is the Blizzard `GameTooltip` (owned by the first hovered marker; the area tooltip of `AreaMap.lua` is
+the same one, placed by the same rule: `TWM_SetTooltipOwner`/`TWM_PlaceTooltip`, which `AreaMap.lua` calls too, every
+frame while its tooltip is shown). Where it is drawn is the global option `TWMOption.TooltipPosition` (Settings,
+Browser tab, last of the Map Markers; `TWM_TOOLTIP_POSITION_DEFAULT` = `TOPLEFT`): `TOPLEFT`/`TOPRIGHT`/`BOTTOMLEFT`/
+`BOTTOMRIGHT` put one corner of the tooltip 4 px from the cursor (24 right and 24 down for `BOTTOMRIGHT`, clear of the pointer's arrow) (`TOOLTIP_CORNERS`, `ANCHOR_NONE`, placed by `PlaceMarkerTooltip` when shown and on every tick of
+`TWMFrameViewFrame_UpdatePointTooltip`), `CURSOR` is the game's own `ANCHOR_CURSOR` (above the cursor), which follows it
+by itself. It used to be a custom frame, which looked unlike
 the rest of the game's tooltips. The sets' legend functions (`setuplegend`, `legendhint`) are unchanged: they still
 fill the pooled rows of `TWMTooltip` (`TWMTooltipTemplate`, `TerrainWorldMap.lua`: a row has an `Icon` texture and a
 `Text`), a frame that is **never shown** now and only holds them. `TWMPoints_UpdateTooltip` (`Points.lua`) then
@@ -819,7 +824,7 @@ handles Cyrillic and Latin-1 in this client, checked in game with ruRU; accents 
 "ü") and orders by how well it matches (equal, prefix, word start, inside), then kind, then name. A choice (`GoTo`): stops tracking, `SetMap` if the map differs, `CenterOnBig` (the zoom stays); a map
 entry is opened with `SelectMap`.
 
-After a choice that centers (not a map entry) `StartPulse` (Search.lua) shows where the result is: a pulse frame (a child of the ViewFrame, above the markers and below the header, `TWM_WMO_FRAME_BAND + 20`) with two
+After a choice that centers (not a map entry, nor a zone: too big to point at) `StartPulse` (Search.lua) shows where the result is: a pulse frame (a child of the ViewFrame, above the markers and below the header, `TWM_WMO_FRAME_BAND + 20`) with two
 tinted copies of `images/Icons/Icon-Ring.tga` (a gold ring on a dark one: generated, 128 px white ring with soft edges)
 that close in on the point, `PULSE_COUNT` (3) times of `PULSE_PERIOD` (0.8 s), from `PULSE_FROM` (150) to `PULSE_TO`
 (30) pixels across, the alpha rising and falling on the way. Its `OnUpdate` places it every frame from `viewX`/`viewY`
@@ -866,7 +871,7 @@ with the zoom, so panning and zooming only move that one frame (`TWM_AreaOutline
 places of `Points.lua` that call the flight paths' hook; `TWMPoints_GetCurrentView` gives the view for a new
 outline); the thickness is on-screen pixels, set again when the zoom changes. Lines are pooled.
 
-With the outline shown, a `GameTooltip` at the cursor (`ANCHOR_CURSOR`) names the area (white) and its zone (gold,
+With the outline shown, a `GameTooltip` at the cursor (placed by the "Tooltip position" option, as the markers' are) names the area (white) and its zone (gold,
 `TWM_AreaNamesAtBig`; left out when it has the same name). It is not shown over a marker (`TWMTooltip` is visible: the
 marker has its own), nor over the header and the footer (their buttons have theirs). The landmark's own tooltip gets the
 zone as a second gold line from the set's `legendhint` (`TWM_ZoneNameAtBig`, which needs no area data and so works on

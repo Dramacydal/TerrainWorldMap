@@ -248,7 +248,10 @@ local function GoTo(frame, entry)
         frame:SetMap(entry.map);
     end
     frame:CenterOnBig(entry.x, entry.y);
-    StartPulse(frame, entry.x, entry.y);
+    -- a zone is too big to point at
+    if(entry.kind ~= "zone") then
+        StartPulse(frame, entry.x, entry.y);
+    end
 end
 
 local function UpdateSelection(popup)
