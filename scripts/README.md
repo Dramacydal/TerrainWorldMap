@@ -121,7 +121,7 @@ whatever it personally needs into `<dir>/<product>/`.
 node gen_candidates.js --work-dir <dir> --flavor <product> [--force] [--proxy <url>]
 ```
 
-Writes `<work-dir>/<flavor>/candidates/{continents,battlegrounds,arenas,dungeons,raids,scenarios}.json`
+Writes `<work-dir>/<flavor>/candidates/{continents,battlegrounds,arenas,dungeons,raids,scenarios,phases}.json`
 — run this once per flavor, **before anything else below**, including
 `gen_battlegrounds.js`/`gen_arenas.js`/`gen_instance_maps.js` themselves now
 (not just `parse_wdt.js`/`gen_wmo_tiles.js`/`gen_poi_areas.js`'s own
@@ -142,6 +142,12 @@ locale, at generation time. `dungeons`/`raids`/`scenarios` entries also carry
 expansion-selection dropdown needs it), `battlegrounds` entries also carry
 `uiMapID` (live position tracking). Empty array, not a missing file, for a
 category with nothing on this flavor (e.g. TBC's own `scenarios.json`).
+
+`phases.json` is made last, from the others: the maps whose `Map.csv` `ParentMapID` is the ID of a map in one of the other
+files (terrain phasing: the maps the game draws in place of parts of a map, see step 4a). Entries are `{id, key, parent,
+parentKey}`; a swap map whose base map this addon does not draw is left out (Mists: 31 of the 33 maps with a `ParentMapID`;
+the two Turtle Ship phases are of the Wandering Isle, which is not a candidate). `--candidates phases` then extracts and parses
+them like any other kind.
 
 **Why this exists:** see `.claude-docs/gotchas.md` for the two bugs this
 replaced — `parse_wdt.js` used to need re-running up to 3 times with a
@@ -296,6 +302,8 @@ flavor actually has, `--candidates scenarios` on a flavor with none just
 prints "nothing to do" and exits cleanly):**
 ```bash
 node parse_wdt.js --work-dir C:\wow-data --flavor wow_classic_era --client-dir "C:\Program Files\World of Warcraft" --out Data_Vanilla/mapdata_tiles_continents.lua --candidates continents
+# the terrain-phasing maps (candidates/phases.json: Season of Discovery's 2868 on Era), see Twm_TerrainSwaps in Data_Vanilla/mapdata_seasons.lua
+node parse_wdt.js --work-dir C:\wow-data --flavor wow_classic_era --client-dir "C:\Program Files\World of Warcraft" --out Data_Vanilla/mapdata_tiles_phases.lua --candidates phases
 
 node parse_wdt.js --work-dir C:\wow-data --flavor wow_anniversary --online --out Data_TBC/mapdata_tiles_dungeons.lua --candidates dungeons
 
@@ -402,6 +410,27 @@ standalone top-level landmark (Northrend's Dalaran) has none and stays.
 node gen_poi_areas.js --work-dir C:\wow-data --flavor wow_anniversary --client-dir "C:\Program Files\World of Warcraft" --mapareas-file Data_TBC/mapdata_battlegrounds.lua --out Data_TBC/mapdata_poi_battlegrounds_areas.lua --candidates battlegrounds
 ```
 
+## Step 4a — `gen_terrain_swaps.js`: the maps that swap another map's terrain (`Twm_TerrainSwaps`)
+
+```bash
+node gen_terrain_swaps.js --work-dir <dir> --flavor <product> --out <out-file.lua> [--force] [--proxy <url>]
+```
+
+(Needs `gen_candidates.js` run first: it lists `candidates/phases.json`.)
+
+Terrain phasing: the server names maps to show in place of parts of a map (SMSG_PHASE_SHIFT_CHANGE's `VisibleMapIDs`) and the
+client draws their tiles at the same tile coordinates. The client's own Map.db2 says which maps those are: a map whose `ParentMapID` is the map it swaps (no other map has a `ParentMapID`, whatever its `InstanceType`: checked in all four clients), taken from `candidates/phases.json`, i.e. the ones of the maps extracted before. The script lists them as
+`Twm_TerrainSwaps = {{map = "<base directory>", source = "<swap map directory>", id = "<swap map ID>", name = "...", baseID = "...", baseName = "..."}}` and prints the commands that make their tiles (`Data_<Flavor>/mapdata_tiles_phases.lua`, which `TWM_TerrainSwapSource` needs), their
+areas (`mapdata_area_grid_phases.lua`) and their landmarks (`mapdata_poi_areas_phases.lua`): the same scripts as for the other maps
+with `--candidates phases` (`gen_area_grid.js` and `gen_poi_areas.js` also `--over auto`: the zones are the base map's, as `phases.json` says). When a swap is on is not
+in the client data: a swap map listed in `Twm_SeasonOnlyMaps` (`mapdata_seasons.lua`, by hand) is applied while that season is
+active. Era: 2868 "Eastern Plaguelands (Scarlet Raid Phase)" (Season of Discovery); Forever: 2868, 2980 "Dalaran City"; Mists: 31
+(Cataclysm quest phases, Gilneas, Lost Isles ...); Anniversary: none.
+
+```bash
+node gen_terrain_swaps.js --work-dir C:\wow-data --flavor wow_classic_era --out Data_Vanilla/mapdata_terrain_swaps.lua
+```
+
 ## Step 4b — `gen_area_grid.js`: the AreaID of every terrain square (`Twm_areagrid`)
 
 ```bash
@@ -440,6 +469,10 @@ node gen_area_grid.js --work-dir C:\wow-data --flavor wowf --client-dir "C:\Prog
 node gen_area_grid.js --work-dir C:\wow-data --flavor wow_classic_era --client-dir "C:\Program Files\World of Warcraft" --candidates continents --out Data_Vanilla/mapdata_area_grid.lua
 node gen_area_grid.js --work-dir C:\wow-data --flavor wow_anniversary --client-dir "C:\Program Files\World of Warcraft" --candidates continents --out Data_TBC/mapdata_area_grid.lua
 node gen_area_grid.js --work-dir C:\wow-data --flavor wow_classic --client-dir "C:\Program Files\World of Warcraft" --candidates continents --out Data_Mists/mapdata_area_grid.lua
+# a terrain swap map's own tiles (scripts/gen_terrain_swaps.js), added over its base map's when a swap is on
+node gen_area_grid.js --work-dir C:\wow-data --flavor wow_classic_era --client-dir "C:\Program Files\World of Warcraft" --candidates phases --over auto --out Data_Vanilla/mapdata_area_grid_phases.lua
+# and its landmarks (the zones are the base map's; the centres are over the swapped terrain)
+node gen_poi_areas.js --work-dir C:\wow-data --flavor wow_classic_era --client-dir "C:\Program Files\World of Warcraft" --mapareas-file Data_Vanilla/mapdata_continents.lua --candidates phases --over auto --out Data_Vanilla/mapdata_poi_areas_phases.lua
 ```
 
 ## Step 5 — `gen_poi_graveyards.js`: graveyard/spirit-healer locations (`Twm_poi_graveyards`)

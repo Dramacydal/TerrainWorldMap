@@ -21,11 +21,14 @@ Data_Vanilla\mapdata_battlegrounds.lua
 Data_Vanilla\mapdata_dungeons.lua
 Data_Vanilla\mapdata_raids.lua
 Data_Vanilla\mapdata_seasons.lua
+Data_Vanilla\mapdata_terrain_swaps.lua
 Data_Vanilla\mapdata_wmo_tiles_dungeons.lua
 Data_Vanilla\mapdata_wmo_tiles_raids.lua
 Data_Vanilla\mapdata_wmo_tiles_cities.lua
 Data_Vanilla\mapdata_poi_areas.lua
 Data_Vanilla\mapdata_area_grid.lua
+Data_Vanilla\mapdata_area_grid_phases.lua
+Data_Vanilla\mapdata_poi_areas_phases.lua
 Data_Vanilla\mapdata_poi_battlegrounds_areas.lua
 Data_Vanilla\mapdata_poi_graveyards.lua
 Data_Vanilla\mapdata_poi_instances.lua
@@ -34,6 +37,7 @@ Data_Vanilla\mapdata_tiles_continents.lua
 Data_Vanilla\mapdata_tiles_battlegrounds.lua
 Data_Vanilla\mapdata_tiles_dungeons.lua
 Data_Vanilla\mapdata_tiles_raids.lua
+Data_Vanilla\mapdata_tiles_phases.lua
 Points.lua
 TaxiRoutes.lua
 Spline.lua

@@ -8,8 +8,10 @@ function set.getpoints(name, map)
     -- resolves; Twm_areadb (mapdata_zones.lua) resolves it live via
     -- C_Map.GetAreaInfo so the label always matches the client's own
     -- current locale instead of whatever locale this data was generated in.
-    if(type(Twm_poi_areas[map]) == "table") then
-        for h,v in ipairs(Twm_poi_areas[map]) do
+    -- (TWM_PoiAreasOfMap: with a terrain swap on, the swap's changes too: New Avalon, the new Tyr's Hand)
+    local areas = TWM_PoiAreasOfMap(map);
+    if(type(areas) == "table") then
+        for h,v in ipairs(areas) do
             local x,y = TWM_Big2Mini_Coord(v[3],v[4]);
 
             -- {nil, nil, nil, nil, kind (-4: a settlement's exclamation mark), the AreaID, map, Big x, Big y}

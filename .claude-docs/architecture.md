@@ -495,7 +495,7 @@ expansion is left in a category the expansion submenu level is skipped.
 
 ## Window opacity and the controls' fade (`TWMFrameTemplate:UpdateControlsFade`)
 
-`opt.Alpha` (per frame, `TWM_FRAME_OPTION_DEFAULTS`) and `opt.AlphaMode` (`ALWAYS`/`INACTIVE`) are set
+`opt.Alpha` (per frame, `TWM_FRAME_OPTION_DEFAULTS`) and `opt.AlphaMode` (`ALWAYS`/`INACTIVE`, the default is `INACTIVE`; a saved value is kept) are set
 only in Settings (the mode) and in Settings and the gear button's menu (the slider); both write through
 `TWMFrameTemplate:ApplyAlpha`, the only place that calls `SetAlpha` on `TWMFrame`. In `INACTIVE` mode
 the alpha runs between `opt.Alpha` (idle) and 1 (`windowActivity`), driven by the same idle timer
@@ -909,6 +909,14 @@ wrong where two zones' areas share a tile (it takes the tile's majority zone fro
 (`<name>AreaText`, made by `TWM_AreaLabel`) sits at the footer's right, left of the WMO height slider and the
 coordinates; `TWMFrameTemplate:LayoutCoords` gives it the room that is left (up to `TWM_AREA_LABEL_WIDTH`, none below
 `TWM_AREA_LABEL_MIN_WIDTH`), so it never widens the window's least width. It has no option of its own.
+
+Terrain swaps (Season of Discovery's map 2868, see gotchas.md; the swaps in force are the list `TWM_ActiveSwaps`, made when the
+player has loaded in and changed by `/twm swap` or the debug window's "Terrain swaps" tab): where a swap is on (`TWM_TerrainSwapSource`) the tiles of the
+swap map replace the map's own in the area data too. `EffectiveGrid(map)` (`AreaMap.lua`) is the map's `Twm_areagrid` with the
+swap map's tiles put over it (a copy only where a swap applies), used by `TWM_AreaAtBig`, the tile index of an area and the
+contours; `TWM_PoiAreasOfMap(map)` is `Twm_poi_areas[map]` with the swap map's entries of the same AreaID put in the place of
+them and the new ones added. The swap map's data are separate files (`mapdata_area_grid_phases.lua`,
+`mapdata_poi_areas_phases.lua`; `Twm_areazones` is added to, not assigned), so the base tables stay as generated.
 
 ## The outline of an area (Shift, `AreaMap.lua`)
 

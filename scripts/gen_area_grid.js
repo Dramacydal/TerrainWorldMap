@@ -28,7 +28,8 @@
 const fs = require('fs');
 const path = require('path');
 const { parseCsvFile, findCsv } = require('./csv');
-const { flavorDir, ensureDb2Csv, ensureExtracted, envOr, resolveMapKeys } = require('./extract');
+const { areasOfAdtDir, buildAliases } = require('./phase_alias');
+const { flavorDir, ensureDb2Csv, ensureExtracted, envOr, resolveMapKeys, readCandidates } = require('./extract');
 
 const ID_MCNK = (77 << 24) | (67 << 16) | (78 << 8) | 75; // 'M', 'C', 'N', 'K' as the file stores them, read little-endian
 const AREAID_OFFSET = 0x34;
@@ -80,7 +81,7 @@ function encodeRuns(areas) {
 function parseArgs(argv) {
 	const opts = {
 		workDir: null, flavor: null, clientDir: null, online: false, clientLocale: 'enUS',
-		out: null, force: false, proxy: null, maps: null, candidatesKind: null,
+		out: null, force: false, proxy: null, maps: null, candidatesKind: null, over: null,
 	};
 
 	for (let i = 0; i < argv.length; i++) {
@@ -95,6 +96,7 @@ function parseArgs(argv) {
 		else if (a === '--proxy') opts.proxy = argv[++i];
 		else if (a === '--maps') opts.maps = argv[++i];
 		else if (a === '--candidates') opts.candidatesKind = argv[++i];
+		else if (a === '--over') opts.over = argv[++i];
 		else throw new Error(`Unknown option: ${a}`);
 	}
 
@@ -102,7 +104,8 @@ function parseArgs(argv) {
 }
 
 function printUsage() {
-	console.error('Usage: node gen_area_grid.js --work-dir <dir> --flavor <product> (--client-dir <path> | --online) --out <out-file.lua> (--candidates continents | --maps <Name1,Name2,...>) [--force] [--proxy <url>]');
+	console.error('Usage: node gen_area_grid.js --work-dir <dir> --flavor <product> (--client-dir <path> | --online) --out <out-file.lua> (--candidates continents | --maps <Name1,Name2,...>) [--over <base map>|auto] [--force] [--proxy <url>]');
+	console.error('  --over <base map>|auto: the maps given are terrain swap maps (auto: of each one\'s own base map, candidates/phases.json): the areas of a phase that are the same places as areas of the base map are written as Twm_areaphase[phase AreaID] = base AreaID (see phase_alias.js).');
 	console.error('  Root ADTs are self-extracted (via CASCConsole) if not already present under <work-dir>/<flavor>/world/...');
 }
 
@@ -145,10 +148,14 @@ function main() {
 	};
 
 	ensureDb2Csv({ ...extractOpts, table: 'AreaTable', proxy: opts.proxy });
-	const parentOf = {};
+	const parentOf = {}, nameOf = {};
 	for (const r of parseCsvFile(findCsv(flavorDirPath, 'AreaTable.'))) {
 		parentOf[r.ID] = parseInt(r.ParentAreaID, 10);
+		nameOf[r.ID] = r.AreaName_lang;
 	}
+	const phaseParents = {};
+	if (opts.over === 'auto') for (const p of readCandidates(opts.workDir, opts.flavor, 'phases')) phaseParents[p.key] = p.parentKey;
+	const aliases = {};
 
 	for (const mapName of maps) {
 		const lower = escapeRegExp(mapName.toLowerCase());
@@ -182,6 +189,9 @@ function main() {
 			continue;
 		}
 
+		// a terrain swap map: its tiles replace the base map's whole, so a tile with no area in it (Forever's Dalaran City has
+		// none) is written too, as a blank one: the areas of the terrain it replaces are gone
+		const isSwap = opts.over === 'auto' ? Boolean(phaseParents[mapName]) : Boolean(opts.over);
 		const tiles = [];
 		const re = /(?:^|_)(\d+)_(\d+)\.adt$/i;
 		for (const f of fs.readdirSync(adtDir)) {
@@ -190,7 +200,7 @@ function main() {
 			const col = parseInt(m[1], 10);
 			const row = parseInt(m[2], 10);
 			const areas = readTileAreas(path.join(adtDir, f));
-			if (!areas || areas.every(a => a === 0)) continue;
+			if (!areas || (areas.every(a => a === 0) && !isSwap)) continue;
 			tiles.push({ tile: row * 64 + col, text: encodeRuns(areas), areas });
 		}
 		tiles.sort((a, b) => a.tile - b.tile);
@@ -203,6 +213,18 @@ function main() {
 		}
 		distinct.delete(0);
 		for (const a of distinct) usedAreas.add(a);
+
+		// a terrain swap map: its areas that are the same places as areas of the base map (phase_alias.js)
+		const overKey = opts.over === 'auto' ? phaseParents[mapName] : opts.over;
+		if (overKey) {
+			const found = buildAliases({
+				parentOf, nameOf,
+				baseAreas: areasOfAdtDir(path.join(flavorDirPath, 'world', 'maps', overKey.toLowerCase())),
+				swapAreas: distinct,
+			});
+			Object.assign(aliases, found);
+			console.error(`  ${Object.keys(found).length} of its areas are areas of ${overKey}`);
+		}
 		console.error(`${mapName}: ${tiles.length} tiles with areas, ${distinct.size} distinct areas, ${runs} runs`);
 
 		output += `Twm_areagrid["${mapName}"] = {\n`;
@@ -218,11 +240,20 @@ function main() {
 		for (let guard = 0; guard < 10 && parentOf[root]; guard++) root = parentOf[root];
 		if (root !== area) zones.push(`[${area}]=${root}`);
 	}
-	output += '\nTwm_areazones = {\n';
+	// (added to the table, not assigned: another file of this kind -- a terrain swap map's -- adds its own)
+	output += '\nTwm_areazones = Twm_areazones or {}\nfor area, zone in pairs({\n';
 	for (let i = 0; i < zones.length; i += 8)
 		output += '    ' + zones.slice(i, i + 8).join(', ') + ',\n';
-	output += '}\n';
+	output += '}) do Twm_areazones[area] = zone end\n';
 	console.error(`${zones.length} of ${usedAreas.size} areas have a top-level zone of their own`);
+
+	const aliasList = Object.entries(aliases).sort((x, y) => x[0] - y[0]).map(([x, b]) => `[${x}]=${b}`);
+	if (aliasList.length > 0) {
+		output += '\n-- Twm_areaphase[a terrain swap map\'s AreaID] = the AreaID of the base map it is the same place as (scripts/phase_alias.js)\nTwm_areaphase = Twm_areaphase or {}\nfor phase, area in pairs({\n';
+		for (let i = 0; i < aliasList.length; i += 8)
+			output += '    ' + aliasList.slice(i, i + 8).join(', ') + ',\n';
+		output += '}) do Twm_areaphase[phase] = area end\n';
+	}
 
 	fs.writeFileSync(opts.out, output);
 	console.error(`\nWritten: ${opts.out} (${(output.length / 1024).toFixed(0)} KB)`);

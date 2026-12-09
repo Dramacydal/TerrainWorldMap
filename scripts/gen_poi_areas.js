@@ -55,7 +55,8 @@
 const fs = require('fs');
 const path = require('path');
 const { parseCsvFile, findCsv } = require('./csv');
-const { flavorDir, ensureDb2Csv, ensureExtracted, envOr, resolveMapKeys } = require('./extract');
+const { flavorDir, ensureDb2Csv, ensureExtracted, envOr, resolveMapKeys, readCandidates } = require('./extract');
+const { areasOfAdtDir, buildAliases } = require('./phase_alias');
 
 const TILE_SIZE = 1600 / 3; // 533.33333...
 const CHUNK_SIZE = TILE_SIZE / 16; // 33.33333...
@@ -151,7 +152,7 @@ function chunkToBig(col, row, indexX, indexY) {
 	return { bigX, bigY };
 }
 
-function accumulateAdt(filePath, col, row, sums, parentOf, zoneBoxes) {
+function accumulateAdt(filePath, col, row, sums, parentOf, zoneBoxes, alias) {
 	const buf = fs.readFileSync(filePath);
 	let offset = 0;
 	let skipped = 0;
@@ -164,7 +165,8 @@ function accumulateAdt(filePath, col, row, sums, parentOf, zoneBoxes) {
 		if (magic === ID_MCNK && dataStart + AREAID_OFFSET + 4 <= buf.length) {
 			const indexX = buf.readUInt32LE(dataStart + INDEXX_OFFSET);
 			const indexY = buf.readUInt32LE(dataStart + INDEXY_OFFSET);
-			const areaID = buf.readUInt32LE(dataStart + AREAID_OFFSET);
+			let areaID = buf.readUInt32LE(dataStart + AREAID_OFFSET);
+			if (alias && alias[areaID]) areaID = alias[areaID]; // (a phase's area that is the base map's: one place)
 
 			if (areaID) {
 				const { bigX, bigY } = chunkToBig(col, row, indexX, indexY);
@@ -185,17 +187,30 @@ function accumulateAdt(filePath, col, row, sums, parentOf, zoneBoxes) {
 	return skipped;
 }
 
-function centroidsForContinent(adtDir, parentOf, zoneBoxes) {
+// `overDir` (terrain swap map: its own ADTs are adtDir): the base map's tiles the swap does not have are counted too, and
+// `touched` collects the areas the swap's own tiles have a square of.
+function centroidsForContinent(adtDir, parentOf, zoneBoxes, overDir, touched, alias) {
 	const sums = {};
 	let totalSkipped = 0;
 	if (!fs.existsSync(adtDir))
 		return { centroids: {}, totalSkipped };
 
 	const re = /(?:^|_)(\d+)_(\d+)\.adt$/i;
+	const own = new Set();
 	for (const f of fs.readdirSync(adtDir)) {
 		const m = re.exec(f);
 		if (!m) continue;
-		totalSkipped += accumulateAdt(path.join(adtDir, f), parseInt(m[1], 10), parseInt(m[2], 10), sums, parentOf, zoneBoxes);
+		own.add(`${parseInt(m[1], 10)}x${parseInt(m[2], 10)}`);
+		const before = touched ? new Set(Object.keys(sums)) : null;
+		totalSkipped += accumulateAdt(path.join(adtDir, f), parseInt(m[1], 10), parseInt(m[2], 10), sums, parentOf, zoneBoxes, alias);
+		if (touched) for (const id of Object.keys(sums)) touched.add(id);
+	}
+	if (overDir && fs.existsSync(overDir)) {
+		for (const f of fs.readdirSync(overDir)) {
+			const m = re.exec(f);
+			if (!m || own.has(`${parseInt(m[1], 10)}x${parseInt(m[2], 10)}`)) continue;
+			totalSkipped += accumulateAdt(path.join(overDir, f), parseInt(m[1], 10), parseInt(m[2], 10), sums, parentOf, zoneBoxes, alias);
+		}
 	}
 
 	const centroids = {};
@@ -229,7 +244,7 @@ function parseArgs(argv) {
 	const opts = {
 		workDir: null, flavor: null, clientDir: null, online: false, clientLocale: 'enUS',
 		out: null, areaTableDir: null, mapareasFile: null, force: false, proxy: null,
-		maps: null, candidatesKind: null,
+		maps: null, candidatesKind: null, over: null,
 	};
 
 	for (let i = 0; i < argv.length; i++) {
@@ -246,6 +261,7 @@ function parseArgs(argv) {
 		else if (a === '--proxy') opts.proxy = argv[++i];
 		else if (a === '--maps') opts.maps = argv[++i];
 		else if (a === '--candidates') opts.candidatesKind = argv[++i];
+		else if (a === '--over') opts.over = argv[++i];
 		else throw new Error(`Unknown option: ${a}`);
 	}
 
@@ -253,7 +269,9 @@ function parseArgs(argv) {
 }
 
 function printUsage() {
-	console.error('Usage: node gen_poi_areas.js --work-dir <dir> --flavor <product> (--client-dir <path> | --online) --mapareas-file <mapdata_continents.lua|mapdata_battlegrounds.lua> --out <out-file.lua> (--candidates <continents|battlegrounds> | --maps <Name1,Name2,...>) [--areatable-dir <dir>]');
+	console.error('Usage: node gen_poi_areas.js --work-dir <dir> --flavor <product> (--client-dir <path> | --online) --mapareas-file <mapdata_continents.lua|mapdata_battlegrounds.lua> --out <out-file.lua> (--candidates <continents|battlegrounds> | --maps <Name1,Name2,...>) [--areatable-dir <dir>] [--over <base map>|auto]');
+	console.error('  --over <base map>|auto: the maps given are terrain swap maps of <base map> (auto: of each one\'s own base map, candidates/phases.json, scripts/gen_candidates.js): the zones and boxes are the base map\'s,');
+	console.error('  a centroid is of the terrain as the swap makes it (the swap map\'s tiles and the base map\'s others), and only the areas that have a square in the swap\'s tiles are written (under the swap map\'s own key; e.g. --candidates phases --over auto).');
 	console.error('  --candidates reads <work-dir>/<flavor>/candidates/<kind>.json (scripts/gen_candidates.js, run that first) --');
 	console.error('  continents for the usual pass, battlegrounds for the separate battleground-zone pass (--mapareas-file');
 	console.error('  pointed at mapdata_battlegrounds.lua instead). --maps is an explicit comma-separated override.');
@@ -316,6 +334,8 @@ function main() {
 	}
 
 	const { parentOf, nameOf } = loadAreaTable(opts.areaTableDir);
+	const phaseParents = {};
+	if (opts.over === 'auto') for (const p of readCandidates(opts.workDir, opts.flavor, 'phases')) phaseParents[p.key] = p.parentKey;
 	const mapareasLua = fs.readFileSync(opts.mapareasFile, 'utf8');
 
 	// Per-key assignment (Twm_poi_areas["X"] = {...}), NOT a single
@@ -334,16 +354,23 @@ function main() {
 		+ "-- MCNK chunk position across this client's ADT data).\n\n";
 
 	for (const contName of continents) {
-		const setA = extractMapareasKeys(mapareasLua, contName);
+		// (--over auto: the base map of each swap map is the one candidates/phases.json says)
+		const overKey = opts.over === 'auto' ? phaseParents[contName] : opts.over;
+		const asName = overKey || contName;
+		const setA = extractMapareasKeys(mapareasLua, asName);
 		if (!setA) {
-			console.error(`WARNING: ${contName} not found in --mapareas-file -- skipping`);
+			console.error(`WARNING: ${asName} not found in --mapareas-file -- skipping`);
 			continue;
 		}
 
 		const lower = contName.toLowerCase();
 		const adtDir = path.join(flavorDirPath, 'world', 'maps', lower);
-		const zoneBoxes = extractMapareasBoxes(mapareasLua, contName);
-		const { centroids, totalSkipped } = centroidsForContinent(adtDir, parentOf, zoneBoxes);
+		const zoneBoxes = extractMapareasBoxes(mapareasLua, asName);
+		const touched = overKey ? new Set() : null;
+		const overDir = overKey ? path.join(flavorDirPath, 'world', 'maps', overKey.toLowerCase()) : null;
+		// (a terrain swap map: its areas that are the same places as the base map's are counted as those, phase_alias.js)
+		const alias = overDir ? buildAliases({ parentOf, nameOf, baseAreas: areasOfAdtDir(overDir), swapAreas: areasOfAdtDir(adtDir) }) : null;
+		const { centroids, totalSkipped } = centroidsForContinent(adtDir, parentOf, zoneBoxes, overDir, touched, alias);
 
 		// Battlegrounds (and similar single-zone maps) have no numbered
 		// Twm_mapareas keys -- setA is empty, since there's no "displayed
@@ -369,6 +396,13 @@ function main() {
 		const entries = [];
 		for (const areaID of Object.keys(centroids)) {
 			if (setA.has(areaID)) continue; // the zone itself, not a sub-area
+			if (touched && !touched.has(areaID)) continue; // (a swap map: only what its own tiles have)
+			// (a swap map: nor the phase's copy of a zone -- Northrend's 3.0 phase has its own "Icecrown", 14141, under the
+			// zone 210 of the same name: that is the zone, not a landmark in it)
+			if (touched) {
+				const zoneID = resolveToZone(areaID, parentOf);
+				if (String(zoneID) !== String(areaID) && nameOf[areaID] === nameOf[zoneID]) continue;
+			}
 			if (topLevelInCentroids.has(areaID) && hasChildrenHere(areaID)) continue;
 			// A sub-area nested under a displayed zone (the usual case), OR a
 			// top-level zone (ParentAreaID 0) that isn't itself displayed --

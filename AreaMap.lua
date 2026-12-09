@@ -16,10 +16,17 @@ local UPDATE_INTERVAL = 0.05;
 -- Decoded tiles (the 256 areas of a tile, index = indexY * 16 + indexX + 1), made when first needed.
 local decoded = {};
 
+-- A terrain swap map's area that is the same place as one of the map it swaps is that one: Twm_areaphase[phase AreaID] =
+-- base AreaID (Data_<Flavor>/mapdata_area_grid_phases.lua, scripts/phase_alias.js: the same name in a zone of the same
+-- name). Everything that reads the grid goes through this, so the two halves of a place a swap splits are one area.
+local function BaseArea(area)
+    return Twm_areaphase and Twm_areaphase[area] or area;
+end
+
 local function DecodeTile(text)
     local areas, n = {}, 0;
     for area, count in text:gmatch("(%d+)%*(%d+)") do
-        area = tonumber(area);
+        area = BaseArea(tonumber(area));
         for _ = 1, tonumber(count) do
             n = n + 1;
             areas[n] = area;
@@ -28,9 +35,42 @@ local function DecodeTile(text)
     return areas;
 end
 
+-- The area grid of `map` as the game has it: where a terrain swap is on (TWM_TerrainSwapSource, TerrainWorldMap.lua)
+-- the tiles the swap map has are its own (Twm_areagrid[<swap map ID>], Data_<Flavor>/mapdata_area_grid_phases.lua: the
+-- same AreaIDs), the other tiles the map's. {[tile] = text}; the map's own table where no swap applies. Made once per
+-- map, when first needed (the season is known by then).
+local effectiveGrids = {};
+
+local function EffectiveGrid(map)
+    local grid = effectiveGrids[map];
+    if(grid == nil) then
+        grid = Twm_areagrid and Twm_areagrid[map] or false;
+        if(grid and Twm_TerrainSwaps) then
+            local own;
+            for _, swap in ipairs(Twm_TerrainSwaps) do
+                local swapGrid = swap.map == map and Twm_areagrid[swap.source];
+                if(swapGrid) then
+                    for tile, text in pairs(swapGrid) do
+                        if(TWM_TerrainSwapSource(map, tile % 64, math.floor(tile / 64)) == swap.source) then
+                            if(not own) then
+                                own = {};
+                                for t, x in pairs(grid) do own[t] = x; end
+                            end
+                            own[tile] = text;
+                        end
+                    end
+                end
+            end
+            grid = own or grid;
+        end
+        effectiveGrids[map] = grid;
+    end
+    return grid or nil;
+end
+
 -- The AreaID at a Big coordinate point of `map`, nil where there is none (or no data).
 function TWM_AreaAtBig(map, bigx, bigy)
-    local grid = Twm_areagrid and Twm_areagrid[map];
+    local grid = EffectiveGrid(map);
     if(not grid) then return nil; end
 
     -- bigX = (32 - col - (indexX + 0.5) / 16) * TILE_SIZE, bigY likewise: see gen_area_grid.js
@@ -144,6 +184,105 @@ end
 -- until at most MAX_SEGMENTS lines are left). It is drawn like the flight paths (FlightPaths.lua): pairs of
 -- Line objects (a dark one under a light one) on one world frame that just follows the view.
 
+-- The named areas (landmarks) of `map` as the game has it: Twm_poi_areas[map], where a terrain swap is on those the swap
+-- map's own tiles change (Twm_poi_areas[<swap map>], Data_<Flavor>/mapdata_poi_areas_phases.lua, scripts/gen_poi_areas.js
+-- --over: centres worked out over the swapped terrain, only for the areas that have a square in the swap's tiles) replace
+-- the ones of the same AreaID, the new ones (New Avalon) are added, and the ones whose area the swap took away (it has
+-- squares in the map's own grid, none in the swapped one: the Argent Tournament Grounds in Northrend's 3.0 phase) are
+-- left out; the ones that lose only some squares to the swap (and have no centre of the swap's own) are put at the
+-- centre of the squares that are left (CentresOfAreas, over the effective grid). Made once per map, when first needed.
+local mergedPoiAreas = {};
+
+-- {[AreaID] = number of squares} of a grid.
+local function CountAreas(grid)
+    local set = {};
+    for _, text in pairs(grid) do
+        for number, count in text:gmatch("(%d+)%*(%d+)") do
+            number = BaseArea(tonumber(number));
+            set[number] = (set[number] or 0) + tonumber(count);
+        end
+    end
+    return set;
+end
+
+-- The centres, in Big coordinates, of the areas of `wanted` ({[AreaID] = true}) over the squares they have in a grid
+-- (the squares' own centres: see TWM_AreaAtBig): {[AreaID] = {x, y}}.
+local function CentresOfAreas(grid, wanted)
+    local sums = {};
+    for id in pairs(wanted) do sums[id] = {0, 0, 0}; end
+    for tile, text in pairs(grid) do
+        local col, row = tile % 64, math.floor(tile / 64);
+        local index = 0; -- (indexY * 16 + indexX of the run's first square)
+        for number, count in text:gmatch("(%d+)%*(%d+)") do
+            count = tonumber(count);
+            local sum = sums[BaseArea(tonumber(number))];
+            if(sum) then
+                for i = index, index + count - 1 do
+                    sum[1] = sum[1] + (32 - col - (i % 16 + 0.5) / 16) * TILE_SIZE;
+                    sum[2] = sum[2] + (32 - row - (math.floor(i / 16) + 0.5) / 16) * TILE_SIZE;
+                end
+                sum[3] = sum[3] + count;
+            end
+            index = index + count;
+        end
+    end
+    local centres = {};
+    for id, sum in pairs(sums) do
+        if(sum[3] > 0) then centres[id] = {sum[1] / sum[3], sum[2] / sum[3]}; end
+    end
+    return centres;
+end
+
+function TWM_PoiAreasOfMap(map)
+    local base = Twm_poi_areas[map];
+    if(not (Twm_TerrainSwaps and type(base) == "table")) then return base; end
+
+    local merged = mergedPoiAreas[map];
+    if(merged == nil) then
+        merged = false;
+        local over, swapOn = {}, false;
+        for _, swap in ipairs(Twm_TerrainSwaps) do
+            local list = swap.map == map and Twm_poi_areas[swap.source];
+            if(list and TWM_TerrainSwapIsOn(swap.source)) then
+                swapOn = true; -- (also a swap with no landmarks of its own: it may take some away)
+                for _, v in ipairs(list) do over[v[1]] = v; end
+            end
+        end
+        if(swapOn) then
+            -- the areas the swapped terrain has no square of any more
+            local gone, cut = {}, {};
+            local baseGrid, effective = Twm_areagrid and Twm_areagrid[map], EffectiveGrid(map);
+            if(baseGrid and effective and effective ~= baseGrid) then
+                local inEffective, inBase = CountAreas(effective), CountAreas(baseGrid);
+                for id, count in pairs(inBase) do
+                    if(not inEffective[id]) then
+                        gone[id] = true;
+                    elseif(inEffective[id] < count and not over[id]) then
+                        cut[id] = true; -- some of its squares are under the swap: its centre is of what is left
+                    end
+                end
+            end
+            local recentred = next(cut) and CentresOfAreas(effective, cut) or {};
+
+            merged = {};
+            for _, v in ipairs(base) do
+                local id = v[1];
+                if(over[id]) then
+                    merged[#merged + 1] = over[id];
+                    over[id] = nil; -- (what is left in `over` is new)
+                elseif(recentred[id]) then
+                    merged[#merged + 1] = {id, v[2], recentred[id][1], recentred[id][2]};
+                elseif(not gone[id]) then
+                    merged[#merged + 1] = v;
+                end
+            end
+            for _, v in pairs(over) do merged[#merged + 1] = v; end
+        end
+        mergedPoiAreas[map] = merged;
+    end
+    return merged or base;
+end
+
 -- The area whose landmark is under the mouse (sets/landmarks.lua).
 TWM_HoveredAreaID = nil;
 
@@ -163,9 +302,9 @@ local function TilesOfArea(map, area)
     local index = areaTiles[map];
     if(not index) then
         index = {};
-        for tile, text in pairs(Twm_areagrid[map]) do
+        for tile, text in pairs(EffectiveGrid(map)) do
             for number in text:gmatch("(%d+)%*") do
-                number = tonumber(number);
+                number = BaseArea(tonumber(number));
                 local list = index[number];
                 if(not list) then
                     list = {};
@@ -186,7 +325,7 @@ local function CellsOfArea(map, area)
     local cells = {};
     for _, tile in ipairs(tiles) do
         local col, row = tile % 64, math.floor(tile / 64);
-        local areas = DecodeTile(Twm_areagrid[map][tile]);
+        local areas = DecodeTile(EffectiveGrid(map)[tile]);
         for i = 1, 256 do
             if(areas[i] == area) then
                 local gx = col * 16 + (i - 1) % 16;
@@ -656,8 +795,14 @@ function TWM_UpdateAreaOutline(frame, elapsed)
     local area = TWM_HoveredAreaID or cursorArea;
 
     -- a zone itself (an area with a box of its own in Twm_mapareas: the ones the zone list shows) is not
-    -- outlined, only the areas in it
-    if(area and Twm_mapareas[map] and Twm_mapareas[map][area]) then area = nil; end
+    -- outlined, only the areas in it; nor is a phase's copy of a zone (a terrain swap map has its own "Icecrown", under the
+    -- zone of the same name: Twm_areazones says whose it is)
+    if(area and Twm_mapareas[map]) then
+        local zone = Twm_areazones and Twm_areazones[area];
+        if(Twm_mapareas[map][area] or (zone and Twm_mapareas[map][zone] and Twm_areadb[area] == Twm_areadb[zone])) then
+            area = nil;
+        end
+    end
 
     local contour = area and TWM_AreaContour(map, area);
     local key = contour and (map .. ":" .. area);
@@ -683,4 +828,19 @@ function TWM_UpdateAreaOutline(frame, elapsed)
         end
     end
     HideAreaTooltip();
+end
+
+-- The list of terrain swaps in force changed (TWM_RefreshActiveSwaps, TerrainWorldMap.lua): what was made from the grid and
+-- from the landmarks of a map, as the swaps had it, is made again, and the outline that is shown is dropped.
+function TWM_AreaMap_ResetSwaps()
+    wipe(decoded);
+    wipe(effectiveGrids);
+    wipe(mergedPoiAreas);
+    wipe(areaTiles);
+    wipe(contourCache);
+    if(shownKey and worldFrame) then
+        shownKey = nil;
+        worldFrame:Hide();
+        HideFill();
+    end
 end

@@ -1076,3 +1076,85 @@ alignment, offset, noInterpolation)`: the third argument is a number (a pixel of
 Pass `ScrollBoxConstants.AlignNearest, 0, true`. Also: when the arrow keys scroll the list, rows move under a mouse that
 stands still and each new one fires `OnEnter`, which took the selection from the key. The rows' `OnEnter` therefore
 ignores an enter while the cursor is exactly where it was at the last key press (`popup.keyCursorX/Y`, set in `Move`).
+
+## Season of Discovery phases terrain: Tyr's Hand / New Avalon come from map 2868, not Azeroth and not the raid 2856
+
+On a Season of Discovery realm a character at Tyr's Hand (Eastern Plaguelands) is on map 0 (`GetInstanceInfo` map ID 0, uiMap
+1423, `C_Seasons.GetActiveSeason()` 2), yet the Azeroth ADTs of the client have the vanilla terrain there (sea where New Avalon
+is: tiles 43..44 x 27..29, "The Forbidding Sea"), and the area "New Avalon" is painted on none of them. The game's terrain phasing
+(Cataclysm on; the server's SMSG_PHASE_SHIFT_CHANGE carries `VisibleMapIDs`, the "active terrain swap map ids", and the client
+draws those maps' tiles in place of the base map's at the same coordinates; the packet cannot be read from Lua and no addon API
+tells the active swaps -- WoWDev Wiki has nothing on terrain swaps, checked: WDT, ADT/v18, DB/Map, DB/Phase) swaps in map
+**2868 "Eastern Plaguelands (Scarlet Raid Phase)"**: `Map.csv` **ParentMapID 0** (Eastern Kingdoms), InstanceType 0;
+directory `2868`, 12 tiles with a root ADT (40..43 x 26..29) and `World\Minimaps\2868\mapCC_RR.blp`. The way to find swap maps in a
+client: the `Map.csv` rows that have a ParentMapID >= 0 (no other map has one, whatever its InstanceType: checked in all four
+clients; the Era client: only 2868). Map **2856 "Scarlet Enclave"**
+(InstanceType 2) is the raid itself, a copy of that corner of the zone with the same tile coordinates (16 of its 42 tiles have
+Azeroth's heights, the east ones differ) -- the first fix used it, which only looked right; it is not the phase map.
+
+The rule, and what is data and what is not: the swap maps are **derived from Map.csv**, in the order of the pipeline: first the
+candidates are extracted as always (continents, dungeons, raids, ...), then `gen_candidates.js` makes `candidates/phases.json` --
+the maps whose ParentMapID is the ID of one of those (the Era client: 2868 of Azeroth; Forever: 2868 and 2980 "Dalaran City";
+Mists: 31 of Cataclysm's quest phases -- Gilneas Phase1/2, Lost Isles Volcano Eruption, ...; Anniversary: none; a swap map whose
+base is not drawn is left out) -- and the usual scripts take `--candidates phases` (`parse_wdt.js` -> `mapdata_tiles_phases.lua`,
+`gen_area_grid.js` -> `mapdata_area_grid_phases.lua`, `gen_poi_areas.js ... --over auto` -> `mapdata_poi_areas_phases.lua`, in the
+tocs after the base files); `scripts/gen_terrain_swaps.js` -> `Data_<Flavor>/mapdata_terrain_swaps.lua`, `Twm_TerrainSwaps = {{map =
+base directory, source = swap map directory, id = swap map ID, name, baseID, baseName}}` (the directory is the key of its tiles, areas and landmarks
+-- the same as the ID only for the maps whose directory is a number: Mists' are "GilneasPhase1" ...). **When** a swap is on is the
+server's and is not in the client data, so the addon keeps a list of the swaps in force, `TWM_ActiveSwaps` ({[directory] = true}):
+it is made when the player has loaded in (`TWM_RefreshActiveSwaps`, PLAYER_ENTERING_WORLD; made lazily too when something asks
+before), by the rules known so far -- a swap whose map ID is listed in `Twm_SeasonOnlyMaps` (hand-maintained,
+`mapdata_seasons.lua`) for the active season is put in it: only Vanilla has one (2868 in season 2) -- or a rule by the art of the World Map
+(see below) puts it in, and `/twm swap [list | add <map ID> | remove <map ID> | reset]` (debug, for the session)
+puts others in or takes some out -- so does the debug window's "Terrain swaps" tab (`/twm debug`): grouped by the swapped map
+(a heading "name [ID]", its swap maps under it as "name [ID]" boxes), ticked = in force, gold = changed by hand, "Reset" goes back to the rules; a change redraws everything (`TWM_SwapState.Changed`: the tiles, the World Map overlay,
+`TWM_AreaMap_ResetSwaps`, the markers). Everything reads the list (`TWM_TerrainSwapIsOn`), none looks at the season.
+**Events and hand changes**: only where there is something to look at -- a client with no `Twm_TerrainSwaps` (TBC) makes no list and
+listens for nothing (`TWM_SwapState.enabled`); `PLAYER_ENTERING_WORLD` is registered when there are season or art rules, and
+`UNIT_PHASE` (unit "player" only: the art follows the UI phases; **not tested in game**) when there are art rules. Making the list
+again (`TWM_RefreshActiveSwaps()`: those events, the show of the Explorer window) **forgets what was put in or out by hand** -- closing
+and opening the window is the way back to the rules' list; a hand change (`TWM_SetSwap`: the tab's boxes, `/twm swap add|remove`) makes
+it with `keepManual` and so keeps the others. While the debug window is open the automatic making does nothing
+(`TWM_AutoRefreshActiveSwaps`, `TWM_DebugTiles`), so the boxes can be tried in peace (the event is printed to the chat then: name and arguments); only "Reset" (`TWM_ResetSwaps`) goes back then.
+`TWM_TerrainSwapSource(map, col, row)`
+(`TerrainWorldMap.lua`) says which map to take a tile from: `TWM_GetCachedTilePath` and `WorldMapOverlay.lua`'s `DrawTiles` draw a
+tile the source has from the source. The areas and the landmarks follow the same swap (the swap map's ADTs carry map 0's own
+AreaIDs, New Avalon is 16335 in them): `Twm_areagrid["2868"]` replaces the swapped tiles of Azeroth's grid (`EffectiveGrid`,
+AreaMap.lua), `Twm_poi_areas["2868"]` (centres worked out over the swapped terrain, only for the areas that have a square in the
+swap's tiles) replaces the landmarks of the same AreaID, adds the new ones and drops the ones whose area the swap took away -- it has squares
+in the base grid, none in the swapped one (`TWM_PoiAreasOfMap`, used by the landmark markers, search and the dock labels). A phase has
+its own AreaIDs for what it changes (Northrend's 3.0 phase, 2565: no Argent Tournament Grounds; "Nidavelir" is 14472 there, 4434 in
+the base; its "Icecrown" 14141 is a copy of the zone 210 under it): so the ones of the base that are gone are dropped (the swap map's
+landmark list is made even when it has none), a phase's copy of a zone is not a landmark (`gen_poi_areas.js --over`) and is not
+outlined by Shift like the zone is.
+**A swap map with no area in its ADTs** (Forever's Dalaran City, 2980: every MCNK has AreaID 0): `gen_area_grid.js` writes the tiles of a swap
+map even when blank (`"0*256"`; a base map's blank tiles are left out) -- `EffectiveGrid` only replaces the tiles the swap's grid has, so with
+none the swap changed no area, and the base's landmarks of the replaced terrain stayed on the map (the "gone" rule compares the two grids).
+A landmark whose area loses only some squares to a swap (and has no centre in the swap's own list) is moved at run time, in
+`TWM_PoiAreasOfMap`, to the centre of the squares it has left in the effective grid (`CentresOfAreas`): no per-swap data, so it
+follows any swap put in by hand too (the generated centres are over the whole area, ADT chunks inside the generator's zone box only).
+Vanilla's, Forever's and Mists' `mapdata_area_grid_phases.lua` are regenerated with it (Mists' 2973, Pandaria's, has no area at all either).
+The same place under two AreaIDs (Sindragosa's Fall: 4533 in Northrend, 14474 in the 3.0 phase 2565; the place goes on outside the swapped
+tiles with its own ID) is one area: `scripts/phase_alias.js` makes `Twm_areaphase[phase AreaID] = base AreaID` by the rule "an area of
+the swap map the base map has no square of, and a base area with the same name under a top-level zone of the same name" (the lowest ID
+where several; written by `gen_area_grid.js --candidates phases --over auto` into `mapdata_area_grid_phases.lua`; `gen_poi_areas.js
+--over` counts the aliased areas as the base's, so the centre is over both halves); `AreaMap.lua` reads every grid through `BaseArea`.
+Not merged: a place the phase renamed (the base's outside the tiles, the phase's inside, side by side), an area only the phase has (New
+Avalon). The rule can merge two different areas that happen to share a name under one zone: not seen. The base tables are not touched; the merge is made when read. Not swapped (still map 0's): flight
+masters, capitals, the zone boxes (`Twm_mapareas`).
+
+
+## The World Map art tells which UI phase is active: Twm_TerrainSwapRules (Mists)
+
+The client has no API for the active phases (checked: `C_Map` has 25 functions, none about phases; `UnitInPhase`/`UnitPhaseReason`
+compare units: `true`/nil for "player"). But the art of a World Map page depends on the UI phases the server sent
+(`UiMapPhaseIDs`): UiMap -> `UiMapXMapArt` (UiMapID, PhaseID, UiMapArtID) -> `UiMapArt` -> `UiMapArtTile` (256 x 256 tiles, FileDataIDs;
+the canvas is `UiMapArtStyleLayer`'s 1002 x 668) and `WorldMapOverlay`/`WorldMapOverlayTile` (the explored regions, over the art).
+`C_Map.GetMapArtID(uiMapID)` returns the art in use (checked in game: 184 for Gilneas, the base art, when no phase is on). Only 9
+UI maps have more than one art in Mists (`UiMapXMapArt` rows with a PhaseID): Lost Isles, Gilneas, Mount Hyjal, Twilight Highlands,
+Uldum, Vale of Eternal Blossoms, Krasarang Wilds, Pandaria (and Tol Barad twice). `scripts/export_worldmap_art.js` makes a picture of every
+art (the explored regions laid over it) to compare. The pairs "art -> swap map" were made out by hand (the user compared the pictures):
+`Data_Mists/mapdata_terrain_swap_rules.lua`, `Twm_TerrainSwapRules = {{uiMap, art, swaps = {swap map IDs}}}`, which
+`TWM_SwapState.Rules` reads (made again at login, on UNIT_PHASE of the player and when the window is shown). The swaps with no art of their own
+(Redridge, Desolace/Stonetalon bombs, Theramore, ...) have no rule: by hand only. Pandaria's two arts are single big tiles: their
+pictures are empty.

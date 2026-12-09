@@ -38,6 +38,11 @@ nothing to your addon folder's size or your loading screens.
   smooth outline and a tooltip with its name and its zone's (also for a
   landmark's area, with the mouse on the landmark); an option fills the
   outlined area with a translucent color. Continents only.
+- **Phased terrain** — where the game changes a zone's terrain (Tyr's Hand
+  and New Avalon on Season of Discovery realms; on Mists the zones whose
+  World Map picture changes with the phase, such as Gilneas, Mount Hyjal,
+  the Lost Isles, Twilight Highlands, Uldum, Krasarang Wilds, the Vale of
+  Eternal Blossoms and Pandaria) the relief, areas and landmarks follow it.
 - **Instance maps in the standalone window** — battlegrounds, dungeons,
   raids, scenarios and arenas, with their real layouts (WMO tiles). Show
   Terrain / Show WMO Layers toggles, a height cutoff slider and a WMO Tile

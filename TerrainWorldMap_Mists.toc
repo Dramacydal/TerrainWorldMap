@@ -28,6 +28,10 @@ Data_Mists\mapdata_wmo_tiles_arenas.lua
 Data_Mists\mapdata_wmo_tiles_cities.lua
 Data_Mists\mapdata_poi_areas.lua
 Data_Mists\mapdata_area_grid.lua
+Data_Mists\mapdata_area_grid_phases.lua
+Data_Mists\mapdata_poi_areas_phases.lua
+Data_Mists\mapdata_terrain_swaps.lua
+Data_Mists\mapdata_terrain_swap_rules.lua
 Data_Mists\mapdata_poi_battlegrounds_areas.lua
 Data_Mists\mapdata_poi_graveyards.lua
 Data_Mists\mapdata_poi_instances.lua
@@ -37,6 +41,7 @@ Data_Mists\mapdata_tiles_battlegrounds.lua
 Data_Mists\mapdata_tiles_arenas.lua
 Data_Mists\mapdata_tiles_dungeons.lua
 Data_Mists\mapdata_tiles_raids.lua
+Data_Mists\mapdata_tiles_phases.lua
 Data_Mists\mapdata_tiles_scenarios.lua
 Points.lua
 TaxiRoutes.lua

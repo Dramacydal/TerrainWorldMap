@@ -195,7 +195,9 @@ local function DrawTiles(continent, bx1, bx2, by1, by2, targetX1, targetY1, targ
     for col = colMin, colMax - 1 do
         for row = rowMin, rowMax - 1 do
             local tilekey = format("%.2dx%.2d", col, row);
-            if(Twm_WDTValidTiles[continent][tilekey]) then
+            -- (a swapped tile is drawn from the other map: see TWM_TerrainSwapSource)
+            local source = TWM_TerrainSwapSource(continent, col, row);
+            if(source or Twm_WDTValidTiles[continent][tilekey]) then
                 local px1, py1 = BigToTargetPixel(TWM_Mini2Big_Coord(col, row));
                 local px2, py2 = BigToTargetPixel(TWM_Mini2Big_Coord(col+1, row+1));
 
@@ -213,7 +215,8 @@ local function DrawTiles(continent, bx1, bx2, by1, by2, targetX1, targetY1, targ
                     tex:SetPoint("TOPLEFT", overlay, "TOPLEFT", ix1, -iy1);
                     tex:SetWidth(ix2-ix1);
                     tex:SetHeight(iy2-iy1);
-                    TWM_SetTileTexture(tex, TWM_GetTileTexture(continent, TWM_GetTileFileName(continent, col, row)), TWM_GetTileFilter());
+                    local tileMap = source or continent;
+                    TWM_SetTileTexture(tex, TWM_GetTileTexture(tileMap, TWM_GetTileFileName(tileMap, col, row)), TWM_GetTileFilter());
                     tex:SetTexCoord((ix1-tx1)/(tx2-tx1), (ix2-tx1)/(tx2-tx1), (iy1-ty1)/(ty2-ty1), (iy2-ty1)/(ty2-ty1));
                     tex:Show();
                 end

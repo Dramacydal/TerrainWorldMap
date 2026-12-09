@@ -146,7 +146,7 @@ function TWM_TransportDockPlace(dock)
         place = name:match("^(.-),") or name:match("^(.-)，") or name;
     else
         local nearest, nearestDistance2;
-        for _, v in ipairs(Twm_poi_areas[dock.continent] or {}) do
+        for _, v in ipairs(TWM_PoiAreasOfMap(dock.continent) or {}) do
             local d2 = (v[3] - dock.x) ^ 2 + (v[4] - dock.y) ^ 2;
             if(not nearest or d2 < nearestDistance2) then nearest, nearestDistance2 = v, d2; end
         end

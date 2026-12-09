@@ -16,8 +16,12 @@ TerrainWorldMap ChangeLog
 - Added: TomTom integration (Integrations settings tab): its waypoints are shown on the browser map.
 - Added: your corpse is marked on the browser map while you run back to it as a ghost.
 - Added: "Show coordinates" option: your coordinates and those under the cursor in the footer.
-- Added: "Opacity mode" option for the browser window: always, or only while the mouse is away.
+- Added: "Opacity mode" option for the browser window: always, or only while the mouse is away (the default).
 - Changed: map marker tooltips are the game's own now. New "Tooltip position" option (Map Markers).
+- Added: phased terrain. Where the game changes a zone's terrain (Tyr's Hand and New Avalon on Season of Discovery
+  realms; on Mists the phased zones whose World Map picture changes with it: Gilneas, Mount Hyjal, the Lost Isles,
+  Twilight Highlands, Uldum, Krasarang Wilds, the Vale of Eternal Blossoms, Pandaria) the relief, the areas and
+  the landmarks follow it. The other swaps can be switched by hand in the debug window ("Terrain swaps" tab).
 
 2.5.0 (November 28, 2026)
 ----------------------------

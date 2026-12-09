@@ -106,7 +106,7 @@ function TWM_SearchBuildIndex()
     end
 
     for _, map in ipairs(continents) do
-        for _, v in ipairs(Twm_poi_areas[map] or {}) do
+        for _, v in ipairs(TWM_PoiAreasOfMap(map) or {}) do
             if(not areaDone[v[1]]) then
                 areaDone[v[1]] = true;
                 add({kind = "landmark", name = Twm_areadb[v[1]] or v[2], icon = ICON_LANDMARK, map = map, x = v[3], y = v[4], area = v[1]});

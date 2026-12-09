@@ -1,5 +1,5 @@
 // Writes <work-dir>/<flavor>/candidates/{continents,battlegrounds,arenas,
-// dungeons,raids,scenarios}.json -- the single, one-time-per-flavor source
+// dungeons,raids,scenarios,phases}.json -- the single, one-time-per-flavor source
 // of "which maps exist in this category" that parse_wdt.js/gen_wmo_tiles.js/
 // gen_poi_areas.js/gen_area_centroids.js's own --candidates <kind> reads
 // instead of requiring an explicit map list on every invocation. Run this
@@ -27,9 +27,15 @@
 // `uiMapID` (findBattlegrounds already resolves it for live position
 // tracking). Empty array (not a missing file) for a category with no
 // candidates at all on this flavor (e.g. TBC's own scenarios.json).
+//
+// phases.json (terrain phasing, see gen_terrain_swaps.js) is made last, from the others: the maps whose
+// ParentMapID is the ID of a map in one of the other files -- the maps that swap the terrain of a map this
+// addon draws; one whose parent is not drawn is of no use and is left out. Entries are {id, key, parent,
+// parentKey}: the swap map and the map it swaps (parentKey is the parent's own key, what the other scripts' --over
+// takes). `--candidates phases` then extracts and parses them like any other kind.
 
 const { parseCsvFile: parseCsv, findCsv } = require('./csv');
-const { flavorDir, envOr, ensureDb2Csv, writeCandidates } = require('./extract');
+const { flavorDir, envOr, ensureDb2Csv, writeCandidates, readCandidates } = require('./extract');
 const { findContinents } = require('./gen_mapareas');
 const { findBattlegrounds } = require('./gen_battlegrounds');
 const { findArenas } = require('./gen_arenas');
@@ -50,7 +56,7 @@ function parseArgs(argv) {
 
 function printUsage() {
 	console.error('Usage: node gen_candidates.js --work-dir <dir> --flavor <product> [--force] [--proxy <url>]');
-	console.error('  Writes <work-dir>/<flavor>/candidates/{continents,battlegrounds,arenas,dungeons,raids,scenarios}.json.');
+	console.error('  Writes <work-dir>/<flavor>/candidates/{continents,battlegrounds,arenas,dungeons,raids,scenarios,phases}.json.');
 	console.error('  Run this once per flavor, before parse_wdt.js/gen_wmo_tiles.js/gen_poi_areas.js/gen_area_centroids.js.');
 }
 
@@ -116,6 +122,17 @@ function main() {
 		writeCandidates(opts.workDir, opts.flavor, file, entries);
 		console.error(`${file}.json: ${entries.length} (${entries.map(c => c.key).join(', ')})`);
 	}
+
+	// phases: after everything else, from the IDs of all of it
+	const keyOfID = {};
+	for (const kind of ['continents', 'battlegrounds', 'arenas', ...INSTANCE_KINDS.map(k => k.file)]) {
+		for (const c of readCandidates(opts.workDir, opts.flavor, kind)) keyOfID[String(c.id)] = c.key;
+	}
+	const phases = mapRows
+		.filter(r => parseInt(r.ParentMapID, 10) >= 0 && keyOfID[r.ParentMapID] !== undefined)
+		.map(r => ({ id: r.ID, key: r.Directory, parent: r.ParentMapID, parentKey: keyOfID[r.ParentMapID] }));
+	writeCandidates(opts.workDir, opts.flavor, 'phases', phases);
+	console.error(`phases.json: ${phases.length} (${phases.map(p => p.key + ' of ' + p.parentKey).join(', ')})`);
 
 	console.error(`\nWritten to ${flavorDir(opts.workDir, opts.flavor)}\\candidates\\`);
 }
