@@ -6,7 +6,7 @@
 -- was turned; just {FileDataID} for a tile listed but not placed yet). When
 -- Twm_TileToggleVersion is not the saved TWMOption.TileToggleVersion, both saved lists are
 -- replaced by these.
-Twm_TileToggleVersion = "2026-11-07 08:45";
+Twm_TileToggleVersion = "2026-12-10 07:24";
 Twm_TileToggle = {
     {group = "648-0", name = "mountaincave01", maps = {"Kalimdor"}, tiles = {215181}},
     {group = "648-1", name = "mountaincave03", maps = {"Kalimdor"}, tiles = {215185}},
@@ -242,6 +242,15 @@ Twm_TileToggle = {
     {group = "1750-2", name = "cave8threeway", maps = {"3001"}, tiles = {215099}},
     {group = "1750-3", name = "cave8right", maps = {"3001"}, tiles = {215100}},
     {group = "1750-4", name = "cave8big", maps = {"3001"}, tiles = {215101, 215102, 215103, 215104}},
+    {group = "20443-26", name = "Fungi Forest", maps = {"3052"}, tiles = {8111541, 8111546, 8111549, 8111555, 8111558, 8111562, 8111565, 8111571, 8111577, 8111582, 8111587, 8111593, 8111599, 8111606, 8111612, 8111618, 8111624}},
+    {group = "20443-16", name = "Shimmering Cavern", maps = {"3052"}, tiles = {8111373, 8111377, 8111380, 8111384, 8111388, 8111392, 8111395, 8111400, 8111403, 8111407, 8111411, 8111415, 8111419, 8111424, 8111429, 8111433, 8111437, 8111440, 8111445, 8111448, 8111452, 8111455, 8111459, 8111462}},
+    {group = "20443-27", name = "x", maps = {"3052"}, tiles = {8111643, 8111648}},
+    {group = "20443-10", name = "The Barrow Deeps", maps = {"3052"}, tiles = {8111312, 8111327, 8111330, 8111334}},
+    {group = "20443-36", name = "Vor'danaar Prison", maps = {"3052"}, tiles = {8111731}},
+    {group = "19600-4", name = "hallway", maps = {"2981"}, tiles = {8111126, 8111128, 8111130, 8111136, 8111138, 8111140, 8111142, 8111144, 8111146, 8111148, 8111150, 8111152, 8111154, 8111156, 8111158, 8111160}},
+    {group = "19600-2", name = "topconnect", maps = {"2981"}, tiles = {8111060, 8111058, 8111062, 8111064, 8111066, 8111068, 8111070, 8111072, 8111074, 8111076, 8111078, 8111080, 8111082, 8111084, 8111086, 8111088, 8111090, 8111092, 8111094, 8111096, 8111098, 8111100, 8111102, 8111104, 8111106, 8111108, 8111110, 8111112, 8111114, 8111116, 8111118, 8111120}},
+    {group = "20443-15", name = "Lucent Grotto", maps = {"3052"}, tiles = {8111366}},
+    {group = "20443-17", name = "Shimmering Cavern", maps = {"3052"}, tiles = {8111471, 8111475, 8111479}},
 };
 Twm_TileMove = {
 };

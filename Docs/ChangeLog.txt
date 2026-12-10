@@ -3,6 +3,8 @@ TerrainWorldMap ChangeLog
 ================
 3.0.0 (December 8, 2026)
 ----------------------------
+- Added: the new raids of WoW: Forever, Hyjal Summit and The Barrow Deeps, with their entrances (The Barrow Deeps
+  has three, one of them inside Blackmaw Hold).
 - Added: search by name (the magnifier in the browser window's header): zones, capitals, landmarks, flight
   masters, dungeons, raids, battlegrounds and boat docks; up to 50 results, with a scroll bar. Places with the
   same name are told apart by continent and zone. A click centers the map on the place and rings it in gold.

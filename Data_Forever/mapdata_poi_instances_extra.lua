@@ -48,3 +48,17 @@ add("3001", {"Exit", 1, "Kalimdor", -970.00, -5924.00, "Kalimdor", -1250.00, -61
 -- Krol'dok Stronghold (Eastern Kingdoms): outside and inside X -7671 Y -3708 Z 160
 add("Azeroth", {"Dungeon", 3039, "Krol'dok Stronghold", -3708.00, -7671.00, "3039", -3708.00, -7671.00});
 add("3039", {"Exit", 0, "Eastern Kingdoms", -3708.00, -7671.00, "Azeroth", -3708.00, -7671.00});
+
+-- Hyjal Summit (Kalimdor, Mount Hyjal; a raid): outside and inside as Big x, y from the debug view (outside -3880.3, 5539.5; inside 5130.7, -5040.9)
+add("Kalimdor", {"Raid", 2981, "Hyjal Summit", -3880.30, 5539.50, "2981", 5130.70, -5040.90});
+add("2981", {"Exit", 1, "Kalimdor", 5130.70, -5040.90, "Kalimdor", -3880.30, 5539.50});
+
+-- The Barrow Deeps (Kalimdor, Mount Hyjal; a raid): outside and inside as Big x, y from the debug view (outside -3892.0, 5971.0; inside 532.8, 622.4)
+add("Kalimdor", {"Raid", 3052, "The Barrow Deeps", -3892.00, 5971.00, "3052", 532.80, 622.40});
+add("3052", {"Exit", 1, "Kalimdor", 532.80, 622.40, "Kalimdor", -3892.00, 5971.00});
+-- the second entrance (outside -3378.0, 4868.0; inside 777, 1192)
+add("Kalimdor", {"Raid", 3052, "The Barrow Deeps", -3378.00, 4868.00, "3052", 777.00, 1192.00});
+add("3052", {"Exit", 1, "Kalimdor", 777.00, 1192.00, "Kalimdor", -3378.00, 4868.00});
+-- the third entrance is inside Blackmaw Hold (outside, on its map 2974: 3041.0, 3515.0; inside 173.0, 176.0), a link between two instances
+add("2974", {"Raid", 3052, "The Barrow Deeps", 3041.00, 3515.00, "3052", 173.00, 176.00});
+add("3052", {"Exit", 2974, "Blackmaw Hold", 173.00, 176.00, "2974", 3041.00, 3515.00});

@@ -80,6 +80,17 @@ function TWM_SearchBuildIndex()
         index[#index + 1] = entry;
     end
 
+    -- an entrance of a dungeon or a raid (on a continent, or on the map of another instance)
+    local function AddInstanceMarker(map, v)
+        local icon = INSTANCE_ICONS[v[1]];
+        if(not icon) then return; end
+        local name = GetRealZoneText(v[2]);
+        if(not name or name == "") then name = v[3]; end
+        add({kind = "instance", name = name, icon = icon, map = map, x = v[4], y = v[5]});
+        local target = TWM_GetPortalTargetMap(v[2], v[6]);
+        if(target) then covered[target] = true; end
+    end
+
     local continents = {};
     for _, e in pairs(TWM_MAPS) do continents[#continents + 1] = e[1]; end
     table.sort(continents);
@@ -121,14 +132,29 @@ function TWM_SearchBuildIndex()
         end
 
         for _, v in ipairs(Twm_instances and Twm_instances[map] or {}) do
-            local icon = INSTANCE_ICONS[v[1]];
-            if(icon) then
-                local name = GetRealZoneText(v[2]);
-                if(not name or name == "") then name = v[3]; end
-                add({kind = "instance", name = name, icon = icon, map = map, x = v[4], y = v[5]});
-                local target = TWM_GetPortalTargetMap(v[2], v[6]);
-                if(target) then covered[target] = true; end
+            AddInstanceMarker(map, v);
+        end
+    end
+
+    -- The entrances that stand on the map of a dungeon or a raid (a link from one instance to another, e.g.
+    -- Blackmaw Hold to The Barrow Deeps): the result opens that instance's map.
+    local instanceNames = {};
+    for _, def in ipairs(MAP_LISTS) do
+        local list = def.entranceInstead and _G[def.list];
+        if(list) then
+            for _, name in ipairs(_G[def.names]()) do
+                instanceNames[list[name][1]] = TWM_VisibleName(list, name);
             end
+        end
+    end
+    local instanceKeys = {};
+    for key in pairs(instanceNames) do
+        if(Twm_instances and Twm_instances[key]) then instanceKeys[#instanceKeys + 1] = key; end
+    end
+    table.sort(instanceKeys);
+    for _, key in ipairs(instanceKeys) do
+        for _, v in ipairs(Twm_instances[key]) do
+            AddInstanceMarker(key, v);
         end
     end
 
@@ -154,14 +180,15 @@ function TWM_SearchBuildIndex()
     -- Places that share a name are told apart in brackets (`label` is what the row shows, the name itself is
     -- what is matched): first by the continent, when the places are on more than one; then, among those of
     -- one continent, by the zone, when they are in more than one ("Dun Algaz (Wetlands)", "Dun Algaz (Loch
-    -- Modan)"; "(Eastern Kingdoms, Wetlands)" where both are needed).
+    -- Modan)"; "(Eastern Kingdoms, Wetlands)" where both are needed). A place on the map of an instance
+    -- (an entrance from another instance) is told by that instance's name alone.
     local continentNames, groups = {}, {};
     for name, e in pairs(TWM_MAPS) do continentNames[e[1]] = name; end
     for _, entry in ipairs(index) do
         if(entry.map) then
             local group = groups[entry.lower];
             if(not group) then
-                group = {continents = {}, count = 0};
+                group = {continents = {}, count = 0, continentCount = 0};
                 groups[entry.lower] = group;
             end
             local list = group.continents[entry.map];
@@ -169,6 +196,7 @@ function TWM_SearchBuildIndex()
                 list = {};
                 group.continents[entry.map] = list;
                 group.count = group.count + 1;
+                if(continentNames[entry.map]) then group.continentCount = group.continentCount + 1; end
             end
             list[#list + 1] = entry;
         end
@@ -193,8 +221,13 @@ function TWM_SearchBuildIndex()
 
             for _, entry in ipairs(list) do
                 local parts = {};
-                if(group.count > 1 and continentNames[map]) then parts[#parts + 1] = continentNames[map]; end
-                if(zoneCount > 1 and entry.zoneName) then parts[#parts + 1] = entry.zoneName; end
+                if(instanceNames[map]) then
+                    -- (an entrance on an instance's map: that instance tells it from the others)
+                    if(group.count > 1) then parts[1] = instanceNames[map]; end
+                else
+                    if(group.continentCount > 1 and continentNames[map]) then parts[#parts + 1] = continentNames[map]; end
+                    if(zoneCount > 1 and entry.zoneName) then parts[#parts + 1] = entry.zoneName; end
+                end
                 if(#parts > 0) then
                     entry.label = entry.name .. " (" .. table.concat(parts, ", ") .. ")";
                 end

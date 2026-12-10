@@ -114,6 +114,23 @@ Twm_RaidNames = {
         },
     },
     {
+        key = "2981",
+        mapID = "2981",
+        expansion = "0",
+        name = {
+            enUS = "Hyjal Summit",
+            esES = "Cima Hyjal",
+            esMX = "La Cima Hyjal",
+            frFR = "Sommet d’Hyjal",
+            itIT = "Hyjal Summit",
+            koKR = "하이잘 정상",
+            ptBR = "Pico Hyjal",
+            ruRU = "Вершина Хиджала",
+            zhCN = "海加尔峰",
+            zhTW = "海加爾山之巔",
+        },
+    },
+    {
         key = "MoltenCore",
         mapID = "409",
         expansion = "0",
@@ -256,6 +273,23 @@ Twm_RaidNames = {
         },
     },
     {
+        key = "3052",
+        mapID = "3052",
+        expansion = "0",
+        name = {
+            enUS = "The Barrow Deeps",
+            esES = "Cavernas del Túmulo",
+            esMX = "Las Cavernas del Túmulo",
+            frFR = "Les profondeurs des Saisons",
+            itIT = "The Barrow Deeps",
+            koKR = "지하굴",
+            ptBR = "Profundezas Tumulares",
+            ruRU = "Обитель",
+            zhCN = "深穴",
+            zhTW = "地深獸穴",
+        },
+    },
+    {
         key = "2804",
         mapID = "2804",
         expansion = "0",
@@ -349,6 +383,12 @@ Twm_mapareas["2832"] = {
 }
 Twm_mapareas["2856"] = {
     [0] = {-3200, -6933.333333333334, 3733.3333333333335, 533.3333333333334},    --ScarletEnclave
+}
+Twm_mapareas["2981"] = {
+    [0] = {17066.666666666668, -16000.000000000002, 6933.333333333334, -16000.000000000002},    --HyjalSummit
+}
+Twm_mapareas["3052"] = {
+    [0] = {17066.666666666668, -1066.6666666666667, 2133.3333333333335, -17066.666666666668},    --TheBarrowDeeps
 }
 Twm_mapareas["OnyxiaLairInstance"] = {
     [0] = {-12.714693069458008, -398.3499755859375, 63.24594497680664, -254.60272979736328},    --Onyxia'sLair
