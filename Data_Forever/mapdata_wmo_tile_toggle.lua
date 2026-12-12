@@ -6,7 +6,7 @@
 -- was turned; just {FileDataID} for a tile listed but not placed yet). When
 -- Twm_TileToggleVersion is not the saved TWMOption.TileToggleVersion, both saved lists are
 -- replaced by these.
-Twm_TileToggleVersion = "2026-12-10 07:24";
+Twm_TileToggleVersion = "2026-12-10 08:02";
 Twm_TileToggle = {
     {group = "648-0", name = "mountaincave01", maps = {"Kalimdor"}, tiles = {215181}},
     {group = "648-1", name = "mountaincave03", maps = {"Kalimdor"}, tiles = {215185}},
@@ -251,6 +251,7 @@ Twm_TileToggle = {
     {group = "19600-2", name = "topconnect", maps = {"2981"}, tiles = {8111060, 8111058, 8111062, 8111064, 8111066, 8111068, 8111070, 8111072, 8111074, 8111076, 8111078, 8111080, 8111082, 8111084, 8111086, 8111088, 8111090, 8111092, 8111094, 8111096, 8111098, 8111100, 8111102, 8111104, 8111106, 8111108, 8111110, 8111112, 8111114, 8111116, 8111118, 8111120}},
     {group = "20443-15", name = "Lucent Grotto", maps = {"3052"}, tiles = {8111366}},
     {group = "20443-17", name = "Shimmering Cavern", maps = {"3052"}, tiles = {8111471, 8111475, 8111479}},
+    {group = "20443-14", name = "Lucent Grotto", maps = {"3052"}, tiles = {8111359}},
 };
 Twm_TileMove = {
 };

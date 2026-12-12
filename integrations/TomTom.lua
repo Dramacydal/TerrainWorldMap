@@ -13,8 +13,16 @@ local set = {name = "tomtom"};
 -- world map callbacks}: the waypoints TomTom has active.
 local active = {};
 
+-- The methods and fields used here; older TomTom versions lack some of them (SetWaypoint and
+-- the others hooked below are from TomTom 4.4), and then the integration stays off.
+local REQUIRED_METHODS = {"AddWaypoint", "SetWaypoint", "ClearWaypoint", "HideWaypoint", "ShowWaypoint"};
+
 local function TomTomAvailable()
-    return type(TomTom) == "table" and type(TomTom.AddWaypoint) == "function";
+    if(type(TomTom) ~= "table" or type(TomTom.waypointThemeRegistry) ~= "table") then return false; end
+    for _, method in ipairs(REQUIRED_METHODS) do
+        if(type(TomTom[method]) ~= "function") then return false; end
+    end
+    return true;
 end
 
 local function Enabled()
