@@ -4,6 +4,43 @@ tags: [memory/repo, gotcha]
 
 # Gotchas
 
+## Settings rows that taint the settings search: dropdown, button, child row ("blocked from an action only available to the Blizzard UI", IsUserOAuthed)
+
+Symptom (WoW: Forever, issue #2): in Options, a search whose result list holds both a TWM row and
+a Blizzard row with a restricted call (Social's "Enable Discord Functionality" / "Discord Display
+Name": `C_Discord.IsUserOAuthed()`) -- hovering the Discord button or building the list gives
+"AddOn 'TerrainWorldMap' tried to call the protected function 'IsUserOAuthed()'", and nameplates
+stay tainted until /reload. It also happens without a search: visit the tabs of the addon, go back to
+Social and scroll or hover the Discord rows. Cause (most likely, not proven down to the field): the
+rows of every addon are drawn on pooled frames shared with Blizzard's own rows (ScrollBox), a row of
+ours of the same template (dropdown, button) leaves tainted state on the frame, and when the frame is
+reused for a Blizzard row with a restricted call (`Social.lua:338 prereq()` -> `IsUserOAuthed()`), it is
+blocked and blamed on us. `taint.log` (`/console taintLog 2`) of Shortest Path Forever, which has the
+same bug, shows it: the stack of the blocked call is Blizzard code only (`OnMouseWheel` -> ScrollBox
+`Update` -> `InvokeInitializers` -> `Init` of the dropdown row -> `EvaluateState` -> `prereq`), no
+frame of the addon in it.
+
+Found by bisecting rows in game (everything below checked on Forever, 1.60.1):
+- Safe: plain checkboxes (also with our getter/setter in a proxy setting: Blizzard calls those through
+  `securecallfunction`), sliders with an `options:SetLabelFormatter` function, section headers.
+- Taint: `Settings.CreateDropdown` (Blizzard calls the list-of-choices function directly:
+  `Settings.CreateDropdownOptionInserter`), `CreateSettingsButtonInitializer` (a button row, even with
+  `addSearchTags`), and a child row (`SetParentInitializer`, with or without a predicate).
+- Not the cause (tried, no change): a proxy vs `RegisterAddOnSetting`, tooltips, `RegisterInitializer`
+  vs `Settings.CreateCheckbox`, the number of tabs or the hook on `SettingsPanel.DisplayCategory`.
+- `CreateSecureDelegate`, which Shortest Path Forever uses to make its rows (see its
+  UI/Settings.lua, #1219), is nil for addons on Forever here (`/dump type(CreateSecureDelegate)`), so
+  that route is closed.
+
+So every tab of `Settings.lua` is an own canvas page (`CreateTab`: `RegisterCanvasLayout[Sub]Category`),
+built from the controls Blizzard's rows are made of (`SettingsCheckboxTemplate`,
+`MinimalSliderWithSteppersTemplate`, `WowStyle1DropdownTemplate`, `SettingsListSectionHeaderTemplate`):
+a canvas category is not read by the search (it only walks vertical layouts) and its frames are not
+pooled rows. The price: the options of this addon are not found by the settings search. Other
+addons that use dropdowns/buttons/predicates in a native list (TooltipIcon, CraftTooltip, Shortest
+Path Forever) have the same bug. A native tab limited to checkboxes and sliders (no dropdown, button
+or child row) was checked too and did not taint, if the search is ever wanted back.
+
 ## A tooltip row whose Icon has no size does not draw its text (the hint row was invisible)
 
 Symptom: a marker's tooltip had the right box (wide enough, a second row) but the hint line under the

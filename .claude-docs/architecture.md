@@ -85,14 +85,17 @@ same table entry and call `TWMPoints_ForceUpdate(TWMFrame)`.
 `Settings.lua`'s Browser tab, not just the in-frame dropdown) add an
 `AddMarkerCheckbox("<name>", ...)` call there (bound to `PointCfg["<name>"]`).
 
-All three settings tabs (main, World Map, Browser) are native vertical-layout
-Settings categories built by `CreateTab` in `Settings.lua` (Blizzard lays them
-out and scrolls them). Each option is a proxy setting (`AddCheckbox`/`AddSlider`/
-`AddDropdown`, getter/setter over `TWMOption`); the Browser tab has four groups
-(Window, Map Markers, Flight Paths, Extras). The panel's global "Defaults"
-button, which offers to reset all game settings, is hidden for these tabs
-(`hooksecurefunc` on `SettingsPanel.DisplayCategory`); the Browser tab has its
-own reset button.
+All settings tabs (main, World Map, Browser, Integrations) are own canvas pages built by
+`CreateTab` in `Settings.lua` (`Settings.RegisterCanvasLayout[Sub]Category`, a scrolling page
+with the rows laid out like Blizzard's native ones). Each option is a row (`AddCheckbox`/
+`AddSlider`/`AddDropdown`/`AddButton`, getter/setter over `TWMOption`; a child row
+is greyed out while its parent checkbox is off); the values are read again when a page is shown
+and after every change (`RefreshTab`). The Browser tab has four groups (Window, Map Markers,
+Flight Paths, Extras). The panel's global "Defaults" button, which offers to reset all game
+settings, is hidden for these pages (`hooksecurefunc` on `SettingsPanel.DisplayCategory`).
+Not native vertical-layout rows: those share pooled frames with Blizzard's own rows and a
+dropdown, button or child row of ours leaves them tainted (gotchas.md, "Settings rows that taint
+the settings search"). The pages are not read by the settings search.
 
 **Follow mode** (Goto Player toggled on, view on a continent; `TWMFrameTemplate:FollowTick`
 in `TerrainWorldMap.lua`): every 1/30s the view is re-centered on the unit.
