@@ -1,6 +1,16 @@
 
 TerrainWorldMap ChangeLog
 ================
+3.0.1 (December 12, 2026)
+----------------------------
+- Fixed: after looking through the settings, the game could report "AddOn 'TerrainWorldMap' tried to call the
+  protected function 'IsUserOAuthed()'" (Social's Discord rows blocked and blamed on this addon), and leave
+  the nameplates broken until /reload.
+- Changed: the settings pages are drawn by the addon itself (the same tabs, groups and options). The game's settings
+  search no longer finds the options of this addon.
+- Fixed: an error at login on WoW: Forever when another addon stands in for TomTom or TomTom is older than 4.4
+  ("hooksecurefunc(): SetWaypoint is not a function"): the TomTom integration stays off then.
+
 3.0.0 (December 10, 2026)
 ----------------------------
 - Added: the new raids of WoW: Forever, Hyjal Summit and The Barrow Deeps, with their entrances (The Barrow Deeps
