@@ -818,8 +818,8 @@ use because the game's area names are not there at load.
 `TaxiRoutes.lua` makes `Twm_TransportRoutes[id]`. `sets/transports.lua` puts a marker at each dock of each
 route (a boat or a zeppelin icon, level above the flight masters), never one for several routes: the docks
 of two routes can be some tens of yards apart (the Orgrimmar zeppelins) and are no one place. The hovered one
-(`set.onhover`, a generic hook in `Points.lua`) sets `TWM_HoveredTransportID`, which `FlightPaths.lua` draws
-in light blue (the line kind "transport", the real path smoothed like a hovered flight's, an arrowhead of two
+(`set.onhover`, a generic hook in `Points.lua`) sets `TWM_HoveredTransportID`, which `FlightPaths.lua` draws,
+only while Shift is held (`sig.shift` makes pressing and releasing it redraw), in light blue (the line kind "transport", the real path smoothed like a hovered flight's, an arrowhead of two
 short lines at the end of each piece, `DrawArrowHead`, of a constant size on the screen: the line set is
 drawn again when the zoom changes while a route is hovered); a click
 (`set.onclick`) goes to the route's next dock, on its continent (`SetMap` then `CenterOnBig`). When markers

@@ -514,7 +514,7 @@ end
 TWM_HoveredTaxiNodeID = nil;
 
 -- The TaxiPath ID of the boat/zeppelin route whose dock marker is under the mouse (set by
--- sets/transports.lua); its route is drawn, in light blue.
+-- sets/transports.lua); its route is drawn in light blue while Shift is held.
 TWM_HoveredTransportID = nil;
 
 -- The "Show Current Flight" option (on by default: only an explicit false turns it off): whether the
@@ -619,9 +619,9 @@ function TWM_FlightPaths_OnPointsUpdate(frame, x, y)
         end
     end
 
-    -- The route of the hovered boat/zeppelin dock: the pieces of it that are on this map (the real
-    -- path, smoothed like the hover-preview flights).
-    local transport = TWM_HoveredTransportID and Twm_TransportRoutes[TWM_HoveredTransportID];
+    -- The route of the hovered boat/zeppelin dock, only while Shift is held: the pieces of it that are
+    -- on this map (the real path, smoothed like the hover-preview flights).
+    local transport = shift and TWM_HoveredTransportID and Twm_TransportRoutes[TWM_HoveredTransportID];
     if(transport) then
         local extra = TWM_GetFlightPathInterpolation();
         for _, segment in ipairs(transport.segments) do

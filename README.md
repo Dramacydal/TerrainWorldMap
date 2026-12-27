@@ -66,8 +66,8 @@ nothing to your addon folder's size or your loading screens.
 - **Map markers**, each independently toggleable (gear menu) — shown by
   default: Landmarks (named points of interest), Graveyards, Capitals,
   Dungeons & Raids (one toggle for both), and Flight Masters (color-coded
-  by faction), plus boat and zeppelin docks: hover
-  over one to see its route in light blue, click it to go to the other end
+  by faction), plus boat and zeppelin docks: hold
+  Shift and hover over one to see its route in light blue, click it to go to the other end
   of the route. All show up correctly in whatever language the game itself
   is running.
 - **Inaccessible maps** (optional) — shows maps that exist in the client

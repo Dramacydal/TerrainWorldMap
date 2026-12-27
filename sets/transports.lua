@@ -2,8 +2,8 @@ local set = {name="transports"};
 
 -- Boat and zeppelin docks, from Twm_TransportRoutes (TaxiRoutes.lua): one marker at each stop of
 -- a route. The tooltip says "Transport" and, under it, the route from this dock on ("Booty Bay to
--- Ratchet"). Hovering a marker draws its route (FlightPaths.lua); a click goes to the route's
--- other end.
+-- Ratchet"). Hovering a marker with Shift held draws its route (FlightPaths.lua); a click goes to
+-- the route's other end.
 function set.getpoints(name, map)
     for _, route in pairs(Twm_TransportRoutes) do
         for index, dock in ipairs(route.docks) do
@@ -61,7 +61,7 @@ function set.onclick(dat, frame)
     frame:CenterOnBig(dock.x, dock.y);
 end
 
--- While the marker is hovered its route is drawn (see TWM_FlightPaths_OnPointsUpdate).
+-- While the marker is hovered and Shift is held its route is drawn (see TWM_FlightPaths_OnPointsUpdate).
 function set.onhover(dat, hovered)
     local id = dat.userdat[1];
     if(hovered) then
