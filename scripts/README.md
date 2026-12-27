@@ -30,11 +30,9 @@ script that downloads anything.
 
 `--work-dir`/`--client-dir`/`--flavor`/`--proxy` are all also readable from
 the environment (`WORK_DIR`/`CLIENT_DIR`/`FLAVOR`/`PROXY`, `envOr` in
-`extract.js`) — **the environment variable wins whenever it's set to a
-non-empty value**, the CLI flag is only the fallback for an invocation
-without having sourced `bootstrap.ps1` at all. Source it once per shell
-session (see Setup below) and every command below drops those four flags
-entirely.
+`extract.js`) — **the CLI flag wins**, the environment variable is used when
+the flag is not passed. Source `bootstrap.ps1` once per shell session (see
+Setup below) and every command below can drop those four flags.
 
 Any script that used to take a list of map names as bare trailing arguments
 (`parse_wdt.js`, `gen_wmo_tiles.js`, `gen_poi_areas.js`,

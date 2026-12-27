@@ -49,6 +49,24 @@ Twm_DungeonNames = {
         },
     },
     {
+        key = "3049",
+        mapID = "3049",
+        expansion = "0",
+        name = {
+            enUS = "Archimonde's Fall",
+            deDE = "Archimondes Ende",
+            esES = "Caída de Archimonde",
+            esMX = "Caída de Archimonde",
+            frFR = "Chute d’Archimonde",
+            itIT = "Archimonde's Fall",
+            koKR = "아키몬드의 몰락지",
+            ptBR = "Queda de Arquimonde",
+            ruRU = "Гибель Архимонда",
+            zhCN = "阿克蒙德陨落之地",
+            zhTW = "阿克蒙德殞落之地",
+        },
+    },
+    {
         key = "Blackfathom",
         mapID = "48",
         expansion = "0",
@@ -912,6 +930,9 @@ Twm_mapareas["3001"] = {
 }
 Twm_mapareas["3039"] = {
     [0] = {-3200, -5333.333333333334, -6400, -8000.000000000001},    --Krol'dokStronghold
+}
+Twm_mapareas["3049"] = {
+    [0] = {-2666.666666666667, -4266.666666666667, 6400, 4800},    --Archimonde'sFall
 }
 Twm_mapareas["StormwindJail"] = {
     [0] = {151.8212127685547, -181.46065521240234, 197.2987518310547, -67.9884033203125},    --StormwindStockade

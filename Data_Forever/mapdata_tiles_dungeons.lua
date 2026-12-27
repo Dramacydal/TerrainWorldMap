@@ -576,6 +576,18 @@ Twm_WDTValidTiles["3039"] = {
     ["41x46"] = true,
 }
 
+Twm_WDTValidTiles["3049"] = {
+    ["37x20"] = 16870,
+    ["38x20"] = 16870,
+    ["39x20"] = 16870,
+    ["37x21"] = 16870,
+    ["38x21"] = 16870,
+    ["39x21"] = 16870,
+    ["37x22"] = 16870,
+    ["38x22"] = 16870,
+    ["39x22"] = 16870,
+}
+
 -- FileDataID for each tile's own minimap BLP (both the regular and, if
 -- present, noLiquid variant), resolved from a community listfile at
 -- generation time (--listfile). Only baked in for a flavor where loading
@@ -916,6 +928,18 @@ Twm_TileFileID["3039"] = {
     ["map39_46"] = 7540103,
     ["map40_46"] = 7540105,
     ["map41_46"] = 7540107,
+}
+
+Twm_TileFileID["3049"] = {
+    ["map37_20"] = 7580120,
+    ["map38_20"] = 7580122,
+    ["map39_20"] = 7580124,
+    ["map37_21"] = 7580126,
+    ["map38_21"] = 7580128,
+    ["map39_21"] = 7580130,
+    ["map37_22"] = 7580132,
+    ["map38_22"] = 7580134,
+    ["map39_22"] = 7580136,
 }
 
 Twm_TileFileID["Shadowfang"] = {

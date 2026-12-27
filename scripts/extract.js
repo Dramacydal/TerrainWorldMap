@@ -16,16 +16,10 @@ function flavorDir(workDir, flavor) {
 	return path.join(workDir, flavor);
 }
 
-// Env-var-first config resolution (WORK_DIR/CLIENT_DIR/FLAVOR/PROXY,
-// scripts/bootstrap.ps1's own job to set them) -- the env var wins whenever
-// it's set to a non-empty value, argValue (whatever --work-dir/etc parsed
-// off argv) is only the fallback for an ad-hoc invocation without having
-// sourced bootstrap.ps1 at all. Deliberately env-over-arg, not the more
-// common arg-over-env: once bootstrap.ps1 is sourced its values should just
-// win every call without also having to omit the flag each time.
+// Config resolution for WORK_DIR/CLIENT_DIR/FLAVOR/PROXY: the CLI flag wins,
+// the env var (set by scripts/bootstrap.ps1) is used when the flag is absent.
 function envOr(argValue, envVarName) {
-	const v = process.env[envVarName];
-	return (v !== undefined && v !== '') ? v : argValue;
+	return argValue || process.env[envVarName] || argValue;
 }
 
 // <work-dir>/<flavor>/candidates/<kind>.json -- written once by

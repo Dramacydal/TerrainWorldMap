@@ -1,9 +1,8 @@
 # Dot-source this before running any gen_*.js/parse_wdt.js script:
 #   . .\bootstrap.ps1 -Flavor wow_anniversary
-# Every script reads WORK_DIR/CLIENT_DIR/FLAVOR/PROXY from the environment
-# first (envOr in extract.js) -- the env var wins whenever it's set to a
-# non-empty value, --work-dir/--client-dir/--flavor/--proxy are only the
-# fallback for an ad-hoc invocation without having sourced this at all.
+# Every script takes --work-dir/--client-dir/--flavor/--proxy and falls back
+# to WORK_DIR/CLIENT_DIR/FLAVOR/PROXY from the environment (envOr in
+# extract.js) for a flag that is not passed.
 # See scripts/README.md's Setup section.
 #
 # Personal config -- the defaults below are this machine's own paths.
