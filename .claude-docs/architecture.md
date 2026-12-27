@@ -58,7 +58,11 @@ implements some subset of:
   uses these, for live-tracked units (player/party/raid) instead of static
   map data. Those markers use the icons of the game's own World Map: the table `DEFAULT_UNIT_ICONS` in
   `sets/players.lua` is the Classic clients' (textures, 16 px as in the game's own map except the player's arrow, 27 px as in Forever -- 16 looked too small --, no class color); Forever overrides it with
-  `Twm_UnitIcons` (Data_Forever/mapdata_poi.lua: atlases, 27/11/8.25 px, party and raid colored by class).
+  `Twm_UnitIcons` (Data_Forever/mapdata_poi.lua: atlases, 27/22/16.5 px, party and raid colored by class).
+  In a raid a member of the player's own subgroup (`UnitInSubgroup`, as in the game's `UnitPositionFrameMixin`) is
+  drawn in the party style, the party size with a dot in the middle (`Twm_UnitIcons.party.inRaid`), the others in
+  the raid style (`SetRaidUnitStyle`, sets/players.lua; it changes the point's `fixedsize` and atlas). Only the
+  `raidN` units are drawn in a raid, the `partyN` ones are hidden (see gotchas.md, "In a raid `UnitInParty`...").
   The size goes in as the point option `fixedsize` -- pixels, not scaled by the Icon size
   option (`PointIconSize` / `TWM_GetIconSize`, Points.lua); the player's arrow is rotated by `GetPlayerFacing()`, polled every frame from
   the set's own event frame (there is no event for turning; the set's `OnUpdate` only runs twice a second).

@@ -23,10 +23,13 @@ Twm_UnitSurnames = true;
 
 -- The icons Forever's own World Map draws for the player and for party and raid members (atlases,
 -- sizes in pixels, party and raid colored by class); sets/players.lua has the Classic clients' own.
+-- Party and raid are twice the game's 11 and 8.25: its map divides them by the canvas scale, which is
+-- below 1 at the zoom it opens with, so they look about that large there. `inRaid`: what the game draws
+-- for a member of the player's own subgroup in a raid (the party size, a dot in the middle).
 Twm_UnitIcons = {
     player = {texture = "UI-WorldMapArrow", atlas = true, size = 27},
-    party = {texture = "WhiteCircle-RaidBlips", atlas = true, size = 11, classColor = true},
-    raid = {texture = "WhiteCircle-RaidBlips", atlas = true, size = 11 * 0.75, classColor = true},
+    party = {texture = "WhiteCircle-RaidBlips", inRaid = "WhiteDotCircle-RaidBlips", atlas = true, size = 13.75, classColor = true},
+    raid = {texture = "WhiteCircle-RaidBlips", atlas = true, size = 11, classColor = true},
 };
 
 -- TerrainWorldMap map mapping

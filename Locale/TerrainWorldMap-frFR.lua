@@ -11,6 +11,7 @@ TWM_OPTIONSBUTTON = "Options";
 
 -- Minimap/world-map button tooltips and right-click context menu
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Clic gauche|r : ouvrir TerrainWorldMap";
+TWM_TOOLTIP_SHIFTLEFTCLICK_OPEN = "|cff40ff40Maj + clic gauche|r : ouvrir et centrer sur vous";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40Clic gauche|r : activer la superposition de carte";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40Clic gauche|r : désactiver la superposition de carte";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40Clic droit|r : menu";

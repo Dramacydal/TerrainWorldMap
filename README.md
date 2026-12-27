@@ -90,7 +90,7 @@ nothing to your addon folder's size or your loading screens.
 
 ## Usage
 
-- Minimap button — left-click to toggle the window, right-click for a menu.
+- Minimap button — left-click to toggle the window, Shift + left-click to open it centered on you, right-click for a menu.
 - World Map button — left-click to toggle the terrain overlay, right-click
   for a menu.
 - `/twm` — toggle the map window; `/twm show`, `/twm hide` — show or hide it.

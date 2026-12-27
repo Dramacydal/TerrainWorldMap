@@ -30,6 +30,8 @@ local DEFAULT_UNIT_ICONS = {
 };
 
 local unitclasses = {};
+local unitoptions = {}; -- unit -> the options table of its point (fixedsize is changed, SetRaidUnitStyle)
+local unitstyles = {}; -- unit -> "party" or "raid": the style a raid unit is drawn in at present
 local playerfacing;
 local positiontime = 0;
 local PLAYER_POSITION_INTERVAL = 1/30; -- same as TWM_FOLLOW_INTERVAL (TerrainWorldMap.lua)
@@ -50,7 +52,10 @@ end
 
 local addpoint = function(name, unit)
     local icon = UnitIcon(unit);
-    TWMPoints_AddMobilePoint(nil, name, unit, {fixedsize = icon.size, smooth = unit == "player"}, nil);
+    local options = {fixedsize = icon.size, smooth = unit == "player"};
+    unitoptions[unit] = options;
+    unitstyles[unit] = nil;
+    TWMPoints_AddMobilePoint(nil, name, unit, options, nil);
 
     TWMPoints_SetupMobilePointF(nil, name, unit, "Icon", icon.atlas and "SetAtlas" or "SetTexture", icon.texture);
     TWMPoints_SetupMobilePointF(nil, name, unit, "Icon","SetVertexColor",1,1,1,1);
@@ -78,6 +83,28 @@ local function SetUnitIconColor(unit)
     else
         TWMPoints_SetupMobilePoint("players", unit, "Icon","SetVertexColor", 1, 1, 1, 1);
     end
+end
+
+-- In a raid the game draws a member of the player's own subgroup in the party style (the party size
+-- and, where the data has it, a dot in the middle: `inRaid` of Twm_UnitIcons.party) and the others in
+-- the raid style (UnitPositionFrameMixin: UnitInSubgroup). In a battleground raid the subgroup is the
+-- player's own party (LE_PARTY_CATEGORY_HOME).
+local function SetRaidUnitStyle(unit)
+    local party = Twm_UnitIcons and Twm_UnitIcons.party;
+    local partyTexture = party and party.inRaid;
+    if(not partyTexture or not UnitInSubgroup or string.sub(unit, 1, 4) ~= "raid") then return; end
+    if(C_Texture and C_Texture.GetAtlasInfo and not C_Texture.GetAtlasInfo(partyTexture)) then return; end
+
+    local homeParty = LE_PARTY_CATEGORY_HOME;
+    local category = homeParty and C_PvP and C_PvP.IsActiveBattlefield and C_PvP.IsActiveBattlefield()
+        and IsInRaid() and IsInGroup(homeParty) and homeParty or nil;
+    local style = IsInRaid() and UnitInSubgroup(unit, category) and "party" or "raid";
+    if(unitstyles[unit] == style) then return; end
+    unitstyles[unit] = style;
+
+    local icon = Twm_UnitIcons[style];
+    unitoptions[unit].fixedsize = icon.size;
+    TWMPoints_SetupMobilePoint("players", unit, "Icon", "SetAtlas", style == "party" and partyTexture or icon.texture);
 end
 
 -- The player's arrow points the way the character faces.
@@ -112,6 +139,10 @@ function set.internal.OnWorldMapUpdate()
         for h = 1,GetNumGroupMembers() do
             set.internal.OnWorldMapUpdateUnit("raid"..h);
         end
+        -- in a raid the party units are the same players as the raid units: this hides them
+        for h = 1,4 do
+            set.internal.OnWorldMapUpdateUnit("party"..h);
+        end
     else
         for h = 1,GetNumGroupMembers() do
             set.internal.OnWorldMapUpdateUnit("party"..h);
@@ -133,8 +164,10 @@ function set.internal.OnWorldMapUpdateUnit(u, fast)
         return;
     end
 
+    -- In a raid only the raid units are drawn (UnitInParty is true for every raid member, it does not
+    -- single out the player's own group).
     if(UnitIsUnit(u, "player") and u ~= "player") or
-            (UnitInParty(u) and string.sub(u, 1, 4) == "raid") then
+            (IsInRaid() and string.sub(u, 1, 5) == "party") then
         -- hide other representations of units
         if(unitlocations[u]) then
             unitlocations[u] = nil;
@@ -179,7 +212,10 @@ function set.internal.OnWorldMapUpdateUnit(u, fast)
     else
         unitlocations[u] = { map, ux, uy};
     end
-    if(not fast) then SetUnitIconColor(u); end
+    if(not fast) then
+        SetRaidUnitStyle(u); -- before the point is placed: its size is read then
+        SetUnitIconColor(u);
+    end
     if(u == "player") then SetPlayerRotation(); end
     TWMPoints_Mobile_SetLocation("players", u, map, ux, uy);
 end

@@ -4,6 +4,16 @@ tags: [memory/repo, gotcha]
 
 # Gotchas
 
+## In a raid `UnitInParty("raidN")` is true for every member -- it does not mean "in the player's own group"
+
+`sets/players.lua` hid a raid unit that `UnitInParty` called a party member, assuming a `partyN` icon draws that player
+instead (and in a raid the party units were never updated). On WoW: Forever `UnitInParty` is true for all raid members
+(checked with a 10-player raid: every `raidN` gave `true`), so every raid member was hidden and no raid player was
+drawn at all. In a raid now only the `raidN` units are drawn and the `partyN` ones are hidden (`IsInRaid()`).
+Blizzard's own map draws a raid member of the player's own subgroup in the party style, a different texture
+(`UnitPositionFrameMixin:UpdateAppearanceData`); this addon does not tell them apart. Also: inside a raid instance
+`C_Map.GetBestMapForUnit` is nil, so nobody is drawn there whatever the rules are.
+
 ## Settings rows that taint the settings search: dropdown, button, child row ("blocked from an action only available to the Blizzard UI", IsUserOAuthed)
 
 Symptom (WoW: Forever, issue #2): in Options, a search whose result list holds both a TWM row and

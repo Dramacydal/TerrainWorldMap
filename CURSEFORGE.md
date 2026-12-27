@@ -29,7 +29,7 @@ Currently supports **WoW: Forever**, **Classic Era (Vanilla)**, **Classic Annive
 
 - Can be used together with your favorite World Map addon.
 - World Map button — left-click to toggle the terrain overlay, right-click for a menu.
-- Minimap button — left-click to toggle the window, right-click for a menu.
+- Minimap button — left-click to toggle the window, Shift + left-click to open it centered on you, right-click for a menu.
 - `/twm` — toggle the standalone map window; `/twm show` / `/twm hide` show or hide it.
 - `/twm center` — show the window and center it on your character; `/twm follow on|off` — follow your character.
 - `/twm reset` — reset the window position and size, `/twm reset all` — also all settings; `/twm options` — open the settings.

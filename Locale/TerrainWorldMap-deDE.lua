@@ -19,6 +19,7 @@ TWM_OPTIONSBUTTON = "Optionen";
 
 -- Minimap-/Weltkarten-Button: Tooltips und Rechtsklick-Kontextmen\195\188
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Linksklick|r: TerrainWorldMap \195\182ffnen";
+TWM_TOOLTIP_SHIFTLEFTCLICK_OPEN = "|cff40ff40Umschalt+Linksklick|r: \195\182ffnen und auf dich zentrieren";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40Linksklick|r: gebackenes Karten-Overlay aktivieren";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40Linksklick|r: gebackenes Karten-Overlay deaktivieren";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40Rechtsklick|r: Men\195\188";

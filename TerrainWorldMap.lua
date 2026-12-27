@@ -4390,6 +4390,18 @@ function TWMFramePlayerJumpButton_Seek(frame, unit)
     frame:OnWorldMapUpdateU(unit);
 end
 
+-- Shift + left click on the minimap button: the window is opened if it is closed (an open one is
+-- not closed) and centered on the player, as the Goto Player button does (tracking is not changed).
+function TWM_OpenAtPlayer()
+    local frame = TWMFrame;
+    if(not frame:IsShown()) then
+        frame:Toggle();
+    end
+    if(frame.opt) then
+        TWMFramePlayerJumpButton_Seek(frame, "player");
+    end
+end
+
 -- Only re-seeks (switch map + recenter/fit, discarding whatever the player
 -- panned/zoomed to) when the unit's current map actually differs from what
 -- this frame is already showing -- otherwise a mere close/reopen with

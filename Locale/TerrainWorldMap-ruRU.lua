@@ -10,6 +10,7 @@ TWM_OPTIONSBUTTON = "Настройки";
 
 -- Подсказки и контекстное меню кнопки на миникарте/карте мира
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Левый клик|r: открыть TerrainWorldMap";
+TWM_TOOLTIP_SHIFTLEFTCLICK_OPEN = "|cff40ff40Shift + левый клик|r: открыть и центрировать на вас";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40Левый клик|r: включить наложение карты";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40Левый клик|r: выключить наложение карты";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40Правый клик|r: меню";

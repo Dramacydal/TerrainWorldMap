@@ -26,6 +26,8 @@ local TWMLDB = LDB:NewDataObject("TerrainWorldMap", {
                         function() TWM_SetDrawUnderwater(not TWM_IsDrawUnderwaterEnabled()); end);
                 end
             end);
+        elseif(IsShiftKeyDown()) then
+            TWM_OpenAtPlayer();
         else
             TWMFrame:Toggle();
         end
@@ -33,6 +35,7 @@ local TWMLDB = LDB:NewDataObject("TerrainWorldMap", {
     OnTooltipShow = function(tooltip)
         tooltip:AddLine(TWM_BUTTON_TOOLTIP1, 1, 1, 1);
         tooltip:AddLine(TWM_TOOLTIP_LEFTCLICK_OPEN);
+        tooltip:AddLine(TWM_TOOLTIP_SHIFTLEFTCLICK_OPEN);
         tooltip:AddLine(TWM_TOOLTIP_RIGHTCLICK_MENU);
     end,
 });

@@ -15,6 +15,7 @@ TWM_OPTIONSBUTTON = "Options";
 
 -- Minimap/world-map button tooltips and right-click context menu
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Left-click|r: open TerrainWorldMap";
+TWM_TOOLTIP_SHIFTLEFTCLICK_OPEN = "|cff40ff40Shift-left-click|r: open and center on you";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40Left-click|r: enable baked map overlay";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40Left-click|r: disable baked map overlay";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40Right-click|r: menu";

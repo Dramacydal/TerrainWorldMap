@@ -14,6 +14,7 @@ TWM_OPTIONSBUTTON = "设定";
 
 -- 小地图/世界地图按钮的提示和右键菜单
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40左键|r：打开地形世界地图";
+TWM_TOOLTIP_SHIFTLEFTCLICK_OPEN = "|cff40ff40Shift+左键|r：打开并以你为中心";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40左键|r：启用烘焙地图叠加层";
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40左键|r：禁用烘焙地图叠加层";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40右键|r：菜单";
