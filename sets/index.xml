@@ -9,5 +9,6 @@
 	<Script file="flightmasters.lua"/>
 	<Script file="transports.lua"/>
 	<Script file="corpse.lua"/>
+	<Script file="bgpoi.lua"/>
 	<Script file="players.lua"/>
 </Ui>

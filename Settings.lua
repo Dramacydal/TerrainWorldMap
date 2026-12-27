@@ -525,6 +525,12 @@ AddCheckbox(browserTab, TWM_OPTIONS_SHOW_ACTIVE_FLIGHT, TWM_TOOLTIP_OPT_SHOWACTI
         TWM_FlightPaths_Refresh();
     end);
 
+AddCheckbox(browserTab, TWM_OPTIONS_SHOW_BG_PLAYERS, TWM_TOOLTIP_OPT_SHOWBGPLAYERS, true,
+    GlobalOptionGetter("ShowBattlegroundPlayers", true),
+    function(value) TWMOption.ShowBattlegroundPlayers = value; end);
+
+AddMarkerCheckbox("bgpoi", TWM_OPTIONS_SHOW_BG_OBJECTIVES, TWM_TOOLTIP_OPT_SHOWBGOBJECTIVES);
+
 AddMarkerCheckbox("transports", TWM_OPTIONS_SHOW_TRANSPORTS, TWM_TOOLTIP_OPT_SHOWTRANSPORTS);
 
 AddSlider(browserTab, TWM_OPTIONS_ICONSIZE, TWM_TOOLTIP_OPT_ICONSIZE, TWM_FRAME_OPTION_DEFAULTS.IconSize, 0.5, 3.0, 0.1, 1,

@@ -89,16 +89,22 @@ end
 -- and, where the data has it, a dot in the middle: `inRaid` of Twm_UnitIcons.party) and the others in
 -- the raid style (UnitPositionFrameMixin: UnitInSubgroup). In a battleground raid the subgroup is the
 -- player's own party (LE_PARTY_CATEGORY_HOME).
+local function RaidUnitStyle(unit)
+    local homeParty = LE_PARTY_CATEGORY_HOME;
+    local category = homeParty and C_PvP and C_PvP.IsActiveBattlefield and C_PvP.IsActiveBattlefield()
+        and IsInRaid() and IsInGroup(homeParty) and homeParty or nil;
+    local inSubgroup = UnitInSubgroup and IsInRaid() and UnitInSubgroup(unit, category);
+    if(issecretvalue and issecretvalue(inSubgroup)) then return "raid"; end
+    return inSubgroup and "party" or "raid";
+end
+
 local function SetRaidUnitStyle(unit)
     local party = Twm_UnitIcons and Twm_UnitIcons.party;
     local partyTexture = party and party.inRaid;
     if(not partyTexture or not UnitInSubgroup or string.sub(unit, 1, 4) ~= "raid") then return; end
     if(C_Texture and C_Texture.GetAtlasInfo and not C_Texture.GetAtlasInfo(partyTexture)) then return; end
 
-    local homeParty = LE_PARTY_CATEGORY_HOME;
-    local category = homeParty and C_PvP and C_PvP.IsActiveBattlefield and C_PvP.IsActiveBattlefield()
-        and IsInRaid() and IsInGroup(homeParty) and homeParty or nil;
-    local style = IsInRaid() and UnitInSubgroup(unit, category) and "party" or "raid";
+    local style = RaidUnitStyle(unit);
     if(unitstyles[unit] == style) then return; end
     unitstyles[unit] = style;
 
@@ -113,6 +119,171 @@ local function SetPlayerRotation()
     if(not facing or facing == playerfacing) then return; end
     playerfacing = facing;
     TWMPoints_SetupMobilePoint("players", "player", "Icon","SetRotation", facing);
+end
+
+--
+-- Battlegrounds where the game gives Lua no positions (Alterac Valley): the units are drawn by the
+-- client itself, on a UnitPositionFrame of ours stretched over the map's box (not protected; only
+-- unit tokens go in, no positions come out, so there is no "Goto Player" there).
+--
+
+local engineFrame;
+local engineOn = false;
+local engineDirty = false; -- the group changed: the frame has to be filled again
+local engineHover = {}; -- unit -> a frame of ours that stands for it in the markers' tooltip
+local engineElapsed, engineTooltipElapsed = 0, 0;
+local engineX, engineY, engineWidth, engineHeight; -- as last placed
+
+-- The "Show players on battlegrounds" option: off, nobody is drawn on a battleground's map.
+local function ShownOnMap(map)
+    return TWMOption.ShowBattlegroundPlayers ~= false
+        or not (Twm_BattlegroundMapID and Twm_BattlegroundMapID[map]);
+end
+
+-- nil for a value the game hides from addons
+local function Plain(value)
+    if(issecretvalue and issecretvalue(value)) then return nil; end
+    return value;
+end
+
+-- The battleground the window shows, if the units on it have to be drawn by the client.
+local function EngineMap(frame)
+    local map = frame.opt and frame.opt.Map;
+    if(not (map and Twm_BattlegroundMapID and Twm_BattlegroundMapID[map])) then return nil; end
+    local cfg = TWMOption.Frames[frame:GetName()].PointCfg;
+    if((cfg and cfg[set.name]) or not ShownOnMap(map)) then return nil; end
+    local unitMap, x = TWM_GetUnitContinentPosition("player");
+    if(unitMap ~= map or x) then return nil; end
+    return map;
+end
+
+local function AddEngineUnit(unit, icon, texture, sublayer, showFacing)
+    local r, g, b = 1, 1, 1;
+    if(icon.classColor) then
+        local class = Plain(select(2, UnitClass(unit)));
+        local color = class and RAID_CLASS_COLORS[class];
+        if(color) then r, g, b = color.r, color.g, color.b; end
+    end
+    engineFrame:AddUnit(unit, texture, icon.size, icon.size, r, g, b, 1, sublayer, showFacing);
+end
+
+local function FillEngineUnits()
+    local icons = Twm_UnitIcons or DEFAULT_UNIT_ICONS;
+    engineFrame:ClearUnits();
+    AddEngineUnit("player", icons.player, icons.player.texture, 7, true);
+
+    local raid = IsInRaid();
+    local base = raid and "raid" or "party";
+    for h = 1, (raid and 40 or 4) do
+        local unit = base..h;
+        if(UnitExists(unit) and not Plain(UnitIsUnit(unit, "player"))) then
+            local style = raid and RaidUnitStyle(unit) or "party";
+            local icon = icons[style];
+            local texture = raid and style == "party" and icon.inRaid or icon.texture;
+            AddEngineUnit(unit, icon, texture, 6, false);
+        end
+    end
+    engineFrame:FinalizeUnits();
+end
+
+-- The frame covers the map's box, wherever the view has it. True when it was moved or resized: the
+-- client places the units when the frame is filled, so it has to be filled again then.
+local function PlaceEngineFrame(frame, view)
+    local box = Twm_mapareas[frame.opt.Map][0];
+    local left, top = TWM_Big2Mini_Coord(box[1], box[3]);
+    local right, bottom = TWM_Big2Mini_Coord(box[2], box[4]);
+    local zoom = frame:GetZoom();
+    local x = (left - (frame.viewX or frame.opt.Location[1])) * zoom;
+    local y = ((frame.viewY or frame.opt.Location[2]) - top) * zoom;
+    local width, height = (right - left) * zoom, (bottom - top) * zoom;
+    if(x == engineX and y == engineY and width == engineWidth and height == engineHeight) then return false; end
+    engineX, engineY, engineWidth, engineHeight = x, y, width, height;
+    engineFrame:SetSize(width, height);
+    engineFrame:ClearAllPoints();
+    engineFrame:SetPoint("TOPLEFT", view, "TOPLEFT", x, y);
+    return true;
+end
+
+-- From TWMFrameTemplate:SetLocation: the units move in the same frame as the tiles (a smooth zoom,
+-- a drag).
+function TWM_EngineUnits_OnMove(frame)
+    if(not engineOn or engineFrame.map ~= frame.opt.Map) then return; end
+    local view = _G[frame:GetName().."ViewFrame"];
+    if(PlaceEngineFrame(frame, view)) then FillEngineUnits(); end
+end
+
+-- The units under the cursor are rows of the markers' own tooltip (Points.lua), so they look like
+-- the player markers elsewhere and share it with any marker there. `units`: a set, nil for none.
+local function SetEngineHover(frame, units)
+    local tooltip = _G[frame.hoverTooltip];
+    for unit, proxy in pairs(engineHover) do
+        if(proxy.intooltip and not (units and units[unit])) then
+            TWMPoints_UpdateTooltip(frame, tooltip, proxy, "remove");
+        end
+    end
+    for unit in pairs(units or {}) do
+        local proxy = engineHover[unit];
+        if(not proxy) then
+            proxy = CreateFrame("Frame", nil, engineFrame);
+            proxy.dat = {setname = set.name, name = unit};
+            engineHover[unit] = proxy;
+        end
+        if(not proxy.intooltip) then
+            TWMPoints_UpdateTooltip(frame, tooltip, proxy, "add");
+        end
+    end
+end
+
+local function UpdateEngineHover(frame, view)
+    local units = {};
+    if(view:IsMouseOver() and not view.dragme
+            and not _G[frame:GetName().."Header"]:IsMouseOver() and not _G[frame:GetName().."Footer"]:IsMouseOver()) then
+        for _, unit in ipairs({engineFrame:GetMouseOverUnits()}) do
+            if(Plain(UnitName(unit))) then units[unit] = true; end
+        end
+    end
+    SetEngineHover(frame, units);
+end
+
+-- Every frame while the window is shown.
+local function UpdateEngineUnits(frame, elapsed)
+    local view = _G[frame:GetName().."ViewFrame"];
+
+    engineElapsed = engineElapsed + elapsed;
+    if(engineElapsed >= 0.5 or (engineOn and engineFrame.map ~= frame.opt.Map)) then
+        engineElapsed = 0;
+        local map = EngineMap(frame);
+        if(map and not (engineOn and engineFrame.map == map)) then
+            if(not engineFrame) then
+                engineFrame = CreateFrame("UnitPositionFrame", nil, view);
+                engineFrame:SetFrameLevel(view:GetFrameLevel() + 9 + TWM_WMO_FRAME_BAND);
+            end
+            engineFrame.map = map;
+            engineFrame:SetUiMapID(Twm_BattlegroundMapID[map]);
+            engineFrame:Show();
+            engineOn, engineDirty = true, true;
+        elseif(not map and engineOn) then
+            SetEngineHover(frame, nil);
+            engineFrame:Hide();
+            engineOn = false;
+        end
+    end
+    if(not engineOn) then return; end
+
+    if(PlaceEngineFrame(frame, view) or engineDirty) then
+        engineDirty = false;
+        -- the unit tokens may stand for other players now: the tooltip is made again
+        SetEngineHover(frame, nil);
+        FillEngineUnits();
+    end
+
+    engineTooltipElapsed = engineTooltipElapsed + elapsed;
+    if(engineTooltipElapsed >= 0.1) then
+        engineTooltipElapsed = 0;
+        UpdateEngineHover(frame, view);
+    end
+    local tooltip = _G[frame.hoverTooltip];
+    if(tooltip.tipOwner) then TWM_PlaceTooltip(tooltip.tipOwner); end
 end
 
 function set.getmobilepoints(name, frame)
@@ -156,7 +327,7 @@ function set.internal.OnWorldMapUpdateUnit(u, fast)
     local map, x, y = TWM_GetUnitContinentPosition(u);
     local ux, uy;
 
-    if(map == nil) then
+    if(map == nil or not ShownOnMap(map)) then
         if(unitlocations[u]) then
             unitlocations[u] = nil;
             TWMPoints_HideMobile("players", u);
@@ -232,9 +403,16 @@ function set.internal.CreateEventFrame(frame)
     -- window is open. This frame is the window's child, so it only runs while the window is shown --
     -- from the first frame of it being shown, before the window's own first tick.
     -- Whenever the window is shown the arrow is turned again, whatever was cached.
-    eventframe:SetScript("OnShow", function() playerfacing = nil; end);
+    eventframe:SetScript("OnShow", function()
+        playerfacing = nil;
+        engineElapsed, engineDirty = 0.5, true; -- the client-drawn units are looked at again at once
+    end);
+    eventframe:SetScript("OnHide", function()
+        if(engineOn) then SetEngineHover(frame, nil); end
+    end);
     eventframe:SetScript("OnUpdate", function(self, elapsed)
         SetPlayerRotation();
+        UpdateEngineUnits(frame, elapsed);
 
         -- and the player's place on the map, 30 times a second while the character moves (once more when it
         -- has stopped). Not while it stands: the position does not change, and every C_Map.GetPlayerMapPosition
@@ -254,6 +432,7 @@ function set.internal.CreateEventFrame(frame)
     end);
 
     eventframe:SetScript("OnEvent", function(self, event, ...)
+        engineDirty = true;
         if(event == "GROUP_ROSTER_UPDATE") then
             local q = {};
             for h,v in pairs(unitlocations) do
@@ -270,6 +449,7 @@ function set.internal.CreateEventFrame(frame)
     end)
 
     eventframe:RegisterEvent("GROUP_ROSTER_UPDATE");
+    eventframe:RegisterEvent("UNIT_NAME_UPDATE"); -- a name or class that arrives late
 end
 
 -- Class icon from the client's class-icon atlas, else the class icon sheet.
@@ -293,7 +473,7 @@ end
 -- icon when the class is unknown.
 function set.setuplegend(point, env, dat)
     local name = UnitDisplayName(dat.name);
-    local class = select(2, UnitClass(dat.name));
+    local class = Plain(select(2, UnitClass(dat.name)));
     local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class];
 
     point:Show();

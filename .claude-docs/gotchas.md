@@ -4,6 +4,16 @@ tags: [memory/repo, gotcha]
 
 # Gotchas
 
+## Alterac Valley gives Lua no unit positions: only the client can draw them
+
+`C_Map.GetPlayerMapPosition(1459, unit)` is nil there (even for "player") and `UnitPosition` returns only the instance ID
+(30). Checked on WoW: Forever. A `UnitPositionFrame` (`SetUiMapID` + `AddUnit` + `FinalizeUnits`) still draws the units:
+the engine places them. `sets/players.lua` stretches one over the battleground's `Twm_mapareas[map][0]` box when the
+player's own position is nil (`UpdateEngineUnits`). It is refilled on `GROUP_ROSTER_UPDATE` / `UNIT_NAME_UPDATE` and when
+it is moved or resized; `GetMouseOverUnits` feeds the markers' tooltip through a frame per unit (`SetEngineHover`). It is not protected (`IsProtected` false, refilled in combat without
+errors); created without Blizzard's template, which has a secure mixin. No positions come back to Lua, so "Goto Player"
+and follow mode cannot work there.
+
 ## In a raid `UnitInParty("raidN")` is true for every member -- it does not mean "in the player's own group"
 
 `sets/players.lua` hid a raid unit that `UnitInParty` called a party member, assuming a `partyN` icon draws that player

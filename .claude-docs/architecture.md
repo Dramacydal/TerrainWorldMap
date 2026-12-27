@@ -63,6 +63,10 @@ implements some subset of:
   drawn in the party style, the party size with a dot in the middle (`Twm_UnitIcons.party.inRaid`), the others in
   the raid style (`SetRaidUnitStyle`, sets/players.lua; it changes the point's `fixedsize` and atlas). Only the
   `raidN` units are drawn in a raid, the `partyN` ones are hidden (see gotchas.md, "In a raid `UnitInParty`...").
+  In a battleground that gives Lua no positions (Alterac Valley) these markers stay hidden and the client draws the units
+  itself on a `UnitPositionFrame` over the map (`UpdateEngineUnits`, gotchas.md "Alterac Valley gives Lua no unit
+  positions"). The "Show players on battlegrounds" option (`TWMOption.ShowBattlegroundPlayers`, Browser tab, on by
+  default) switches both kinds off on battleground maps (`ShownOnMap`).
   The size goes in as the point option `fixedsize` -- pixels, not scaled by the Icon size
   option (`PointIconSize` / `TWM_GetIconSize`, Points.lua); the player's arrow is rotated by `GetPlayerFacing()`, polled every frame from
   the set's own event frame (there is no event for turning; the set's `OnUpdate` only runs twice a second).
@@ -81,6 +85,11 @@ Visibility of a static point is controlled by `TWMOption.Frames[lm].PointCfg[set
 (`true` = hidden, absence = shown — i.e. **shown by default**). The in-frame
 dropdown and the `Settings.lua` "Browser" tab checkboxes both just flip this
 same table entry and call `TWMPoints_ForceUpdate(TWMFrame)`.
+
+The battleground objectives (`sets/bgpoi.lua`, `PointCfg.bgpoi`) are not generated data: they are the game's
+area POIs (`C_AreaPoiInfo`), asked for at each layout and laid out again on `AREA_POIS_UPDATED`.
+Flags (the `bgflags` set in the same file, same checkbox) are mobile markers polled from
+`C_PvP.GetBattlefieldFlagPosition` ten times a second.
 
 **Adding a new marker category**: copy `sets/capitals.lua` or
 `sets/dungeons.lua` as a template, register it in `sets/index.xml`, add a

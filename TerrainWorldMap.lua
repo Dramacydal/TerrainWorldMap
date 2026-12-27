@@ -4980,6 +4980,7 @@ function TWMFrameTemplate:SetLocation(x,y,forceupdate,forcePointsUpdate)
         forcePointsUpdate = forceupdate;
     end
     TWMPoints_OnMove(self, x, y, forcePointsUpdate);
+    TWM_EngineUnits_OnMove(self);
     if(forceupdate) then
         TWM_WMOOverlay_Update(self);
     else
