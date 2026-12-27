@@ -924,8 +924,8 @@ of those only the minimap tiles whose box intersects it (checked on the nominal
 tile size before extracting, on the real corners after). The output is
 `Twm_CityWMOTiles[<uiMapID>]` (same group/tile tuples as `Twm_WMOTiles`,
 declared once in `mapdata_zones.lua`). A tilt of a few tenths of a degree
-(city WMOs follow the terrain) is accepted here; a real pitch/roll of an
-instance WMO is still skipped.
+(city WMOs follow the terrain) is accepted here and ignored (instance WMOs:
+see "Rotation scope" below).
 
 Self-extracts in two passes: each map's own obj0 ADTs/WDT first (to find
 `MODF` placements at all), then — once those placements are resolved
@@ -1018,10 +1018,13 @@ extract each placement's root `.wmo` file and read that field to know which
   on the stable clients too (Naxxramas: FileDataID 247233 is listed as group 61
   block (1,0) but continues group 53's tile 214223). `/twm tile <FileDataID>`
   finds such tiles in game.
-- **Rotation scope**: yaw (the Y rotation) is applied; a placement with a real
-  pitch/roll (non-zero rotation on the other two axes, e.g. Tanaris' abandoned
-  orc tower, Caverns of Time's ogre mound) is skipped with a console warning,
-  not supported.
+- **Rotation scope**: yaw (the Y rotation) is applied in full. A pitch/roll up
+  to `MAX_TILT` (15 degrees) is applied to all four corners of each tile (and
+  group box) at the group's mid height, in the client's order: around X by
+  `rot[2]`, then around Y by `rot[0]`, then around Z by `rot[1] + 180` (checked
+  against `MODF.extents`). Such a tile is a parallelogram: it gets a 16th field
+  (1), and `TerrainWorldMap.lua` moves the texture's vertices onto the corners
+  (`SetVertexOffset`). A placement tilted more is skipped with a console warning.
 - **Tiles without a file are dropped**: a tile whose FileDataID is in
   `WMOMinimapTexture` but whose BLP is not in the client (CASC returns nothing)
   is skipped with a `not in client -- skipped` warning instead of being drawn at
@@ -1195,8 +1198,8 @@ in the table.
   range from 64x64 to 256x256) — placed left+bottom-anchored inside the
   nominal 256x256 block cell (`wow.export`'s `src/js/wmo-minimap.js`,
   `composite_tile`) before this script's own 90-degree content rotation.
-  Applies the placement's yaw like `gen_wmo_tiles.js` (pitch/roll are not
-  supported by either script).
+  Applies the placement's yaw like `gen_wmo_tiles.js`; pitch/roll are not
+  supported here.
 
   `--with-adt-tiles` additionally composites the map's own real, baked
   OUTDOOR minimap tiles (`world/minimaps/<map>/map<col>_<row>.blp`, box per

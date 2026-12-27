@@ -2137,6 +2137,42 @@ function TWM_WMOOverlay_EnsureTexture(gf, k)
     return tex;
 end
 
+-- A pitched or rolled tile (tile[16]) is a parallelogram: the texture covers the bounding box
+-- of the four corners and its vertices are moved onto them. With SetTexCoord as in
+-- TWM_WMOOverlay_EnsureTexture the vertices 1..4 (upper left, lower left, upper right, lower
+-- right) are the corners c2, c3, c1, c4.
+function TWM_WMOTile_SetQuad(tex, tile, anchor, Lx, Ly, z)
+    local cornerFields = { 10, 12, 8, 14 }; -- field of the corner's X, per vertex
+    local x, y = {}, {};
+    for i = 1, 4 do
+        local k = cornerFields[i];
+        local mx, my = TWM_Big2Mini_Coord(tile[k], tile[k + 1]);
+        x[i], y[i] = (mx - Lx)*z, (Ly - my)*z;
+    end
+    local left, right = math.min(x[1], x[2], x[3], x[4]), math.max(x[1], x[2], x[3], x[4]);
+    local bottom, top = math.min(y[1], y[2], y[3], y[4]), math.max(y[1], y[2], y[3], y[4]);
+    local offsets = {
+        x[1] - left, y[1] - top,
+        x[2] - left, y[2] - bottom,
+        x[3] - right, y[3] - top,
+        x[4] - right, y[4] - bottom,
+    };
+    tex:ClearAllPoints();
+    tex:SetPoint("CENTER", anchor, "TOPLEFT", (left + right)/2, (bottom + top)/2);
+    tex:SetSize(right - left, top - bottom);
+    tex:SetRotation(0);
+    TWM_WMOTile_SetVertexOffsets(tex, offsets);
+end
+
+-- offsets: {x1,y1, ... x4,y4}, nil puts the vertices back.
+function TWM_WMOTile_SetVertexOffsets(tex, offsets)
+    if(not offsets and not tex.twmOffsets) then return; end
+    for i = 1, 4 do
+        tex:SetVertexOffset(i, offsets and offsets[i*2 - 1] or 0, offsets and offsets[i*2] or 0);
+    end
+    tex.twmOffsets = offsets;
+end
+
 -- Draw order = wow.export's own (src/js/wmo-minimap.js): groups sorted by
 -- the lowest Z of the group's bounding box, ascending, higher groups drawn
 -- on top; equal keys keep their data order. Draw order among textures in
@@ -2543,6 +2579,7 @@ function TWM_WMOOverlay_Update(frame)
             -- Stacking comes from the group frame's level (see above), not
             -- from this texture's own draw layer.
             tex:SetTexture(fileID);
+            TWM_WMOTile_SetVertexOffsets(tex, nil);
             tex:ClearAllPoints();
             tex:SetPoint("CENTER", anchor, "TOPLEFT", (mx-Lx)*z, (Ly-my)*z);
             tex:SetWidth(mw*z);
@@ -2557,6 +2594,9 @@ function TWM_WMOOverlay_Update(frame)
             -- space, so it needs the opposite sign to end up matching those
             -- same corners.
             tex:SetRotation(math.rad(-(yawDeg or 0)), TWM_WMO_ROTATION_PIVOT);
+            if(tile[16]) then
+                TWM_WMOTile_SetQuad(tex, tile, anchor, Lx, Ly, z);
+            end
             tex:Show();
 
             if(debugFrame) then
@@ -5314,7 +5354,8 @@ local function TWM_WMODebugHoverCopy(frame, i, tex)
     copy:ClearAllPoints();
     copy:SetPoint(tex:GetPoint(1));
     copy:SetSize(tex:GetSize());
-    copy:SetRotation(math.rad(-(tex.wmoTile[6] or 0)), TWM_WMO_ROTATION_PIVOT);
+    copy:SetRotation(tex.wmoTile[16] and 0 or math.rad(-(tex.wmoTile[6] or 0)), TWM_WMO_ROTATION_PIVOT);
+    TWM_WMOTile_SetVertexOffsets(copy, tex.twmOffsets);
     return copy;
 end
 

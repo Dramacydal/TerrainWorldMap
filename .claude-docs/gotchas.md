@@ -537,7 +537,7 @@ struct's own documented axis order separately — never assume they match.**
 ## WMO-tile world position: the final formula, and the reusable lessons behind it
 
 `gen_wmo_tiles.js`'s local→world formula for WMO minimap tiles (yaw is
-applied; placements with pitch/roll are skipped), current/correct state:
+applied; pitch/roll up to MAX_TILT make parallelograms, see README), current/correct state:
 
 1. `local.X = box.min[0] + blockX*128`, `local.Y_raw = box.min[1] + blockY*128`
    — `box` is the WMO group's own MOGP bounding box, a plain `(X,Y,Z=height)`

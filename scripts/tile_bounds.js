@@ -43,7 +43,7 @@ function wmoTileBoundsFor(wmoTilesLua, name) {
 
 	let x1 = -Infinity, x2 = Infinity, y1 = -Infinity, y2 = Infinity;
 	let count = 0;
-	const re = /\{(-?[0-9.eE+-]+(?:,\s*-?[0-9.eE+-]+){14})\}/g;
+	const re = /\{(-?[0-9.eE+-]+(?:,\s*-?[0-9.eE+-]+){14,15})\}/g;
 	let m;
 	while ((m = re.exec(block))) {
 		const nums = m[1].split(',').map(s => parseFloat(s));

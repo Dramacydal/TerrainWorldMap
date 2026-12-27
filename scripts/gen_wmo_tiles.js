@@ -36,11 +36,9 @@
 // since nobody's reported broken native-minimap tiles from it), it's the
 // right source of truth here too.
 //
-// SCOPE: yaw (MODF.rotation[1]) is supported; pitch/roll aren't -- every
-// real placement checked so far (a broad sample: arenas, Shadowfang Keep,
-// ~20 WDT-only dungeons/raids) is yaw-only, never pitch/roll, so a
-// placement with real pitch/roll is skipped with a warning rather than
-// guessed at.
+// SCOPE: yaw (MODF.rotation[1]) is applied in full, pitch/roll up to MAX_TILT:
+// a tilted tile is a parallelogram (its corners; marked by a 16th field, 1).
+// A placement tilted more is skipped with a warning.
 //
 // Since a tile is no longer necessarily axis-aligned once yaw is nonzero,
 // each tile tuple is a center+size+angle one, plus the real corners:
@@ -196,6 +194,9 @@ const EXPERIMENTAL_UNREACHABLE_FILTER = false;
 // mageTowerFacade, "mountains"), but that reading is a guess.
 const MOGP_FLAG_UNREACHABLE = 0x80;
 const ROT_EPSILON = 0.05; // degrees -- MODF rotation floats aren't always exactly 0.0
+// Largest pitch/roll an instance placement is still drawn with: its tiles are
+// parallelograms, the model's top view (see tiltShift).
+const MAX_TILT = 15; // degrees
 
 // WMOMinimapTexture (and the client's own file names, <wmoId>_<group>_<bx>_<by>.blp)
 // list for many groups blocks that start beyond the group's own bounding box: a
@@ -431,11 +432,29 @@ function placementTransform(p, mapName) {
 	}
 	const anchorBigX = p.fromWdt ? p.pos[2] : MAP_ORIGIN - p.pos[0];
 	const anchorBigY = p.fromWdt ? p.pos[0] : MAP_ORIGIN - p.pos[2];
+	// The client's full rotation of a local point: around X by rot[2], then
+	// around Y by rot[0], then around Z by rot[1] + 180. Returns the offset from
+	// the anchor as [Big-X, Big-Y, height].
+	function rotateFull(x, y, z) {
+		const [pitch, yaw, roll] = [p.rot[0], p.rot[1] + 180, p.rot[2]].map(a => a * Math.PI / 180);
+		const y1 = y * Math.cos(roll) - z * Math.sin(roll);
+		const z1 = y * Math.sin(roll) + z * Math.cos(roll);
+		const x2 = x * Math.cos(pitch) + z1 * Math.sin(pitch);
+		const z2 = -x * Math.sin(pitch) + z1 * Math.cos(pitch);
+		const worldX = x2 * Math.cos(yaw) - y1 * Math.sin(yaw);
+		const worldY = x2 * Math.sin(yaw) + y1 * Math.cos(yaw);
+		return [worldY, worldX, z2];
+	}
 	return {
 		anchorHeight: p.pos[1],
 		toBig(rotLocalX, rotLocalY) {
 			const off = rotateOnly(rotLocalX, rotLocalY);
 			return [anchorBigX + off[0], anchorBigY + off[1]];
+		},
+		// What pitch/roll add to toBig() for the model point (x, y, z); 0 without them.
+		tiltShift(x, y, z) {
+			const full = rotateFull(x, y, z), flat = rotateOnly(y, x);
+			return [full[0] - flat[0], full[1] - flat[1]];
 		},
 	};
 }
@@ -939,7 +958,8 @@ async function main() {
 		+ "-- corners, redundant with cx/cy/width/height/yawDeg but computed\n"
 		+ "-- directly (not re-derived from those) -- TWM_DebugTiles draws the\n"
 		+ "-- outline from these via Line, point-to-point, not by re-rotating\n"
-		+ "-- anything in Lua a second time.\n"
+		+ "-- anything in Lua a second time. A 16th field (1) marks a pitched or\n"
+		+ "-- rolled tile: a parallelogram, drawn from the corners.\n"
 		+ "-- Twm_WMOTiles itself is declared once, centrally, in mapdata_zones.lua\n"
 		+ "-- (this file, and its dungeons/raids/arenas siblings, only assign their\n"
 		+ "-- own Twm_WMOTiles[\"<name>\"] key) -- see Twm_WDTValidTiles there for why.\n\n";
@@ -987,17 +1007,26 @@ async function main() {
 			if (tiles.length === 0) continue; // no minimap art baked for this WMO at all
 
 			const pitchRollMag = Math.max(Math.abs(p.rot[0]), Math.abs(p.rot[2]));
-			if (pitchRollMag > (cityRegions ? CITY_ROT_EPSILON : ROT_EPSILON)) {
+			if (pitchRollMag > (cityRegions ? CITY_ROT_EPSILON : MAX_TILT)) {
 				console.error(`  (skipping ${mapName}'s ${wmoPath} -- has minimap tiles but a real pitch/roll (${p.rot.map(x => x.toFixed(2))}), not supported)`);
 				continue;
 			}
-			const { toBig, anchorHeight } = placementTransform(p, mapName);
+			const { toBig, tiltShift, anchorHeight } = placementTransform(p, mapName);
+			// City tilts stay ignored (see CITY_ROT_EPSILON).
+			const tilted = !cityRegions && pitchRollMag > ROT_EPSILON;
+			// Local points [x, y] to Big corners; tilted, at the group's mid height.
+			const cornersOf = (points, box) => points.map(([x, y]) => {
+				const c = toBig(y, x);
+				if (!tilted) return c;
+				const [dx, dy] = tiltShift(x, y, (box.min[2] + box.max[2]) / 2);
+				return [c[0] + dx, c[1] + dy];
+			});
 			// A group's own box as 4 Big corners (same order as a tile's c1..c4).
 			const groupBoxCorners = {};
 			const boxCornersOf = (g, box) => groupBoxCorners[g] || (groupBoxCorners[g] = (() => {
 				const x1 = Math.min(box.min[0], box.max[0]), x2 = Math.max(box.min[0], box.max[0]);
 				const yNear = Math.min(box.min[1], box.max[1]), yFar = Math.max(box.min[1], box.max[1]);
-				return [toBig(yFar, x1), toBig(yNear, x1), toBig(yNear, x2), toBig(yFar, x2)];
+				return cornersOf([[x1, yFar], [x1, yNear], [x2, yNear], [x2, yFar]], box);
 			})());
 
 			// One group file per distinct groupNum referenced by its tiles.
@@ -1119,10 +1148,8 @@ async function main() {
 				// now, not 2 -- a yawed tile is no longer axis-aligned, so a
 				// 2-corner diagonal can't describe it (see this file's
 				// header for the tuple shape + sign).
-				const c1 = toBig(localYFar, localX1);
-				const c2 = toBig(localYNear, localX1);
-				const c3 = toBig(localYNear, localX2);
-				const c4 = toBig(localYFar, localX2);
+				const [c1, c2, c3, c4] = cornersOf(
+					[[localX1, localYFar], [localX1, localYNear], [localX2, localYNear], [localX2, localYFar]], box);
 
 				// checkedWmoAreasByMap (skip_lists.js) -- an opt-in per-map
 				// allowlist: when this map has one, a tile only survives if
@@ -1196,6 +1223,7 @@ async function main() {
 					// re-derivation went wrong once already; don't repeat
 					// it for the one thing meant to check it).
 					corners: [c1, c2, c3, c4],
+					tilted,
 					groupBox: boxCornersOf(t.groupNum, box),
 				});
 			}
@@ -1256,7 +1284,7 @@ async function main() {
 				fullOutput += `        tiles = {\n`;
 				for (const t of group.tiles) {
 					const corners = t.corners.map(c => `${c[0]}, ${c[1]}`).join(', ');
-					fullOutput += `            {${t.fileID}, ${t.cx}, ${t.cy}, ${t.width}, ${t.height}, ${t.yawDeg}, ${t.z}, ${corners}},\n`;
+					fullOutput += `            {${t.fileID}, ${t.cx}, ${t.cy}, ${t.width}, ${t.height}, ${t.yawDeg}, ${t.z}, ${corners}${t.tilted ? ', 1' : ''}},\n`;
 				}
 				fullOutput += `        },\n`;
 				fullOutput += `    },\n`;

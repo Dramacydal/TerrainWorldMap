@@ -27,7 +27,8 @@
 -- corners, redundant with cx/cy/width/height/yawDeg but computed
 -- directly (not re-derived from those) -- TWM_DebugTiles draws the
 -- outline from these via Line, point-to-point, not by re-rotating
--- anything in Lua a second time.
+-- anything in Lua a second time. A 16th field (1) marks a pitched or
+-- rolled tile: a parallelogram, drawn from the corners.
 -- City mode: Twm_CityWMOTiles[<uiMapID>] (one per capital, Twm_CityMapIDs) holds the
 -- tiles of the WMOs placed on the continent that intersect the city's zone box.
 -- Twm_CityWMOTiles is declared once, centrally, in mapdata_zones.lua.

@@ -27,7 +27,8 @@
 -- corners, redundant with cx/cy/width/height/yawDeg but computed
 -- directly (not re-derived from those) -- TWM_DebugTiles draws the
 -- outline from these via Line, point-to-point, not by re-rotating
--- anything in Lua a second time.
+-- anything in Lua a second time. A 16th field (1) marks a pitched or
+-- rolled tile: a parallelogram, drawn from the corners.
 -- Twm_WMOTiles itself is declared once, centrally, in mapdata_zones.lua
 -- (this file, and its dungeons/raids/arenas siblings, only assign their
 -- own Twm_WMOTiles["<name>"] key) -- see Twm_WDTValidTiles there for why.

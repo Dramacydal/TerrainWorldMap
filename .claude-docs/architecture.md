@@ -383,7 +383,11 @@ borders, thicker, `TWM_WMODebugGroupBox`); each tile is
 `{fileID, cx, cy, width, height, yawDeg, z, c1x,c1y, c2x,c2y, c3x,c3y, c4x,c4y}`
 (Big coordinates; `z` = placement `MODF.position[1]` + the group's lowest
 bbox Z, the same key wow.export orders by; the corners are the real, possibly
-rotated outline). Tiles are plain `Texture`s (`SetTexture(fileID)`, raw
+rotated outline). A pitched or rolled tile has a 16th field (1): it is a
+parallelogram, and `TWM_WMOTile_SetQuad` moves the texture's vertices onto its
+corners (`SetVertexOffset`, no `SetRotation`). Textures are pooled, so
+`TWM_WMOTile_SetVertexOffsets(tex, nil)` puts the vertices back before reuse.
+Tiles are plain `Texture`s (`SetTexture(fileID)`, raw
 FileDataID), anchored to `<frame>ViewFrame` (clipped/panned like the base
 tiles and point icons), positioned with the mini-coordinate formula
 `Points.lua`'s `TWMP_SetOffset` uses: for a mini-coord point `(mx,my)` the
