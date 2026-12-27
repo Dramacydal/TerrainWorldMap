@@ -1,6 +1,27 @@
 
 TerrainWorldMap ChangeLog
 ================
+3.1.0 (December 27, 2026)
+----------------------------
+- Added: players on the Alterac Valley map, where the game gives addons no positions (the client draws them: class
+  colors and names on hover; "Goto Player" is not possible there). "Show players on battlegrounds" switches the
+  players off on every battleground map.
+- Added: battleground objectives (towers, graveyards, bases and so on) as they are held now, and the flags of
+  Warsong Gulch over their carriers. "Show battleground objectives" switches both off.
+- Added: the flight you are on lists its stops when you hover its gold line, with the next one marked;
+  "Show Current Flight" switches the line off.
+- Added: Shift + left click on the minimap button opens the window centered on you.
+- Added: the WoW: Forever dungeon Archimonde's Fall.
+- Added: tilted parts of dungeons and raids are drawn on their maps.
+- Changed: a boat or zeppelin route is drawn only while Shift is held over its dock.
+- Changed: party and raid icons are twice as large on WoW: Forever, and in a raid your own group has a dot in the
+  middle.
+- Changed: death, loss of control and loading screens no longer close the window. Esc still does (in combat the key
+  reaches the game too), unless the window is locked.
+- Changed: map data updated to the latest WoW: Forever build; graveyards updated.
+- Fixed: raid members were not shown on the map on WoW: Forever.
+- Fixed: turning the camera could stop the window from fading out.
+
 3.0.1 (December 12, 2026)
 ----------------------------
 - Fixed: after looking through the settings, the game could report "AddOn 'TerrainWorldMap' tried to call the

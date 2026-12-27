@@ -11,6 +11,7 @@ TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Shift+点击：开启/关闭跟随模式（地�
 TWM_TOOLTIP_CLICK_OPEN_MAP = "点击：打开此地图";
 TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "点击：前往目的地";
 TWM_OPTIONSBUTTON = "设定";
+TWM_TOOLTIP_OPTIONSMENU = "点击打开菜单。";
 
 -- 小地图/世界地图按钮的提示和右键菜单
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40左键|r：打开地形世界地图";

@@ -1176,7 +1176,27 @@ local function TWM_AddAlphaSlider(root, frame)
     end);
 end
 
+-- The gear button's tooltip, not shown while its menu is open.
+function TWM_ShowOptionsButtonTooltip(self)
+    local frame = self;
+    while(frame and not frame.SetLocation) do
+        frame = frame:GetParent();
+    end
+    if(frame and frame.optionsMenuOpen) then return; end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM");
+    GameTooltip:SetText(TWM_OPTIONSBUTTON);
+    GameTooltip:AddLine(TWM_TOOLTIP_OPTIONSMENU, 1, 1, 1, true);
+    GameTooltip:Show();
+end
+
 function TWM_ShowOptionsMenu(self)
+    -- A second click on the button closes the menu: the press has closed it already (a click outside of
+    -- a menu does), so this click must not open it again. Told by the two having happened together --
+    -- nothing is remembered for a later click.
+    if(self.menuPressedAt and self.menuClosedAt and math.abs(self.menuPressedAt - self.menuClosedAt) < 0.1) then
+        self.menuPressedAt = nil;
+        return;
+    end
     local frame = self;
     while(frame and not frame.SetLocation) do
         frame = frame:GetParent();
@@ -1212,7 +1232,11 @@ function TWM_ShowOptionsMenu(self)
     -- While the menu is open the window shows its faded look (TWMFrameTemplate:UpdateControlsFade).
     if(menu) then
         frame.optionsMenuOpen = true;
-        menu:SetClosedCallback(function() frame.optionsMenuOpen = false; end);
+        if(GameTooltip:IsOwned(self)) then GameTooltip:Hide(); end
+        menu:SetClosedCallback(function()
+            frame.optionsMenuOpen = false;
+            self.menuClosedAt = GetTime();
+        end);
     end
 end
 

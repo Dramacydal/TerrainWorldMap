@@ -12,6 +12,7 @@ TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Mayús+clic: activa o desactiva el modo de segu
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Clic: abrir este mapa";
 TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Clic: ir al destino";
 TWM_OPTIONSBUTTON = "Opciones";
+TWM_TOOLTIP_OPTIONSMENU = "Haz clic para mostrar el men\195\186.";
 
 -- Minimap/world-map button tooltips and right-click context menu
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Clic izquierdo|r: abrir TerrainWorldMap";
@@ -20,7 +21,7 @@ TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40Clic izquierdo|r: activar la super
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40Clic izquierdo|r: desactivar la superposición del mapa";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40Clic derecho|r: menú";
 TWM_MENU_OPEN = "Abrir TerrainWorldMap";
-TWM_MENU_SETTINGS = "Ajustes";
+TWM_MENU_SETTINGS = "Opciones";
 TWM_MENU_CHILDMAP_TILES = "Dibujar teselas de los mapas secundarios";
 TWM_MENU_WORLDVIEW_TILES = "Dibujar teselas en el mapa de Azeroth (mundo)";
 TWM_MENU_CITYMAP_TILES = "Dibujar teselas en los mapas de ciudad";

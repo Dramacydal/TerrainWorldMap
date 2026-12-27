@@ -7,6 +7,7 @@ TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Shift+клик: включить или вык�
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Клик: открыть эту карту";
 TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Клик: перейти к пункту назначения";
 TWM_OPTIONSBUTTON = "Настройки";
+TWM_TOOLTIP_OPTIONSMENU = "Нажмите, чтобы открыть меню.";
 
 -- Подсказки и контекстное меню кнопки на миникарте/карте мира
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Левый клик|r: открыть TerrainWorldMap";

@@ -8,6 +8,7 @@ TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Maj+clic : activer/désactiver le mode suivi (l
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Clic : ouvrir cette carte";
 TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Clic : aller à la destination";
 TWM_OPTIONSBUTTON = "Options";
+TWM_TOOLTIP_OPTIONSMENU = "Cliquez pour afficher le menu.";
 
 -- Minimap/world-map button tooltips and right-click context menu
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Clic gauche|r : ouvrir TerrainWorldMap";
@@ -16,7 +17,7 @@ TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40Clic gauche|r : activer la superpo
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40Clic gauche|r : désactiver la superposition de carte";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40Clic droit|r : menu";
 TWM_MENU_OPEN = "Ouvrir TerrainWorldMap";
-TWM_MENU_SETTINGS = "Paramètres";
+TWM_MENU_SETTINGS = "Options";
 TWM_MENU_CHILDMAP_TILES = "Afficher les tuiles des sous-cartes";
 TWM_MENU_WORLDVIEW_TILES = "Afficher les tuiles sur la carte d'Azeroth (monde)";
 TWM_MENU_CITYMAP_TILES = "Afficher les tuiles sur les cartes de ville";

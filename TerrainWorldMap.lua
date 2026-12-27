@@ -3568,8 +3568,8 @@ local TWM_SLASH_HELP = {
     "/twm show, /twm hide - show or hide the window",
     "/twm center - show the window and center it on your character",
     "/twm follow on|off - follow your character on the map",
-    "/twm reset - reset the window position and size; /twm reset all - also all settings",
-    "/twm options - open the settings",
+    "/twm reset - reset the window position and size; /twm reset all - also all options",
+    "/twm options - open the options",
     "/twm overlay on|off - terrain overlay on the World Map",
     "/twm debug - open or close the debug window (checkboxes for the debug features)",
     "/twm tile <FileDataID> [...] - find WMO tiles and keep them blinking (debug); /twm tile - stop",
@@ -4428,6 +4428,47 @@ end
 function TWMFramePlayerJumpButton_Seek(frame, unit)
     frame.trackseek = unit;
     frame:OnWorldMapUpdateU(unit);
+end
+
+-- Esc closes the window unless it is locked. The window is not in UISpecialFrames: the game closes
+-- every frame of that list also on death, loss of control and loading screens, locked or not.
+--
+-- A frame that listens to keys eats them unless SetPropagateKeyboardInput(true), which addons may not
+-- call in combat. So the listener hears keys only while it is known to pass them on, and in combat it
+-- changes nothing: Esc then closes the window and still reaches the game.
+function TWM_SetupEscapeClose(frame)
+    local listener = CreateFrame("Frame", nil, frame);
+    local passing = false;
+
+    local function PassKeys()
+        if(InCombatLockdown()) then return; end
+        listener:SetPropagateKeyboardInput(true);
+        passing = true;
+        listener:EnableKeyboard(true);
+    end
+
+    listener:SetScript("OnKeyDown", function(self, key)
+        if(key ~= "ESCAPE" or frame.opt.Locked) then return; end
+        if(not InCombatLockdown()) then
+            self:SetPropagateKeyboardInput(false); -- this Esc is ours
+            passing = false;
+            C_Timer.After(0, function()
+                PassKeys();
+                -- combat began in between: stop listening rather than eat keys
+                if(not passing) then self:EnableKeyboard(false); end
+            end);
+        end
+        frame:Hide();
+    end);
+
+    listener:EnableKeyboard(false);
+    listener:SetScript("OnShow", function()
+        if(not passing) then PassKeys(); end
+    end);
+    -- loaded or closed with Esc in combat: taken up when combat is over
+    listener:RegisterEvent("PLAYER_REGEN_ENABLED");
+    listener:SetScript("OnEvent", PassKeys);
+    PassKeys();
 end
 
 -- Shift + left click on the minimap button: the window is opened if it is closed (an open one is
@@ -5785,9 +5826,16 @@ end
 -- Whether the mouse is working with the window (not counting its options menu, see
 -- UpdateControlsFade).
 local function TWM_MouseWanted(self)
-    if(self:IsMouseOver() or self.isMoving or self.searchOpen) then return true; end
+    local over, down = self:IsMouseOver(), IsMouseButtonDown();
+    -- Only a button pressed on the window counts: one held to turn the camera must not.
+    if(not down) then
+        self.pressedOnWindow = nil;
+    elseif(self.pressedOnWindow == nil) then
+        self.pressedOnWindow = over;
+    end
+    if(over or self.isMoving or self.searchOpen) then return true; end
     -- A button held while the controls are visible (slider, resize, drag) keeps them.
-    if((self.controlsAlpha or 1) > 0 and IsMouseButtonDown()) then return true; end
+    if((self.controlsAlpha or 1) > 0 and self.pressedOnWindow) then return true; end
     local names = TWM_ControlNames(self);
     return TWM_MenuOpen(_G[names.dropdown]) or TWM_MenuOpen(_G[names.dropdown2]) or TWM_MenuOpen(self.wmoGroupDropdown) or false;
 end

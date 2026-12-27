@@ -12,6 +12,7 @@ TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Shift+Click: toggle follow mode (the map keeps 
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Click: open this map";
 TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Click: go to the destination";
 TWM_OPTIONSBUTTON = "Options";
+TWM_TOOLTIP_OPTIONSMENU = "Click to show the menu.";
 
 -- Minimap/world-map button tooltips and right-click context menu
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Left-click|r: open TerrainWorldMap";
@@ -20,7 +21,7 @@ TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40Left-click|r: enable baked map ove
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40Left-click|r: disable baked map overlay";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40Right-click|r: menu";
 TWM_MENU_OPEN = "Open TerrainWorldMap";
-TWM_MENU_SETTINGS = "Settings";
+TWM_MENU_SETTINGS = "Options";
 TWM_MENU_CHILDMAP_TILES = "Draw child-map tiles";
 TWM_MENU_WORLDVIEW_TILES = "Draw tiles on Azeroth (world) map";
 TWM_MENU_CITYMAP_TILES = "Draw tiles on city maps";

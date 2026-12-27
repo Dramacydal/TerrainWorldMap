@@ -141,9 +141,18 @@
 							<OnLoad>
 								TWM_HeaderIconButton_OnLoad(self);
 							</OnLoad>
+							<OnMouseDown>
+								self.menuPressedAt = GetTime();
+							</OnMouseDown>
 							<OnClick>
 								TWM_ShowOptionsMenu(self);
 							</OnClick>
+							<OnEnter>
+								TWM_ShowOptionsButtonTooltip(self);
+							</OnEnter>
+							<OnLeave>
+								GameTooltip:Hide();
+							</OnLeave>
 						</Scripts>
 					</Button>
 					<!-- Blizzard_Menu dropdowns; their menus are set up in TWM_SetupDropdowns. -->
@@ -373,9 +382,9 @@
 		</Frames>
 		<Scripts>
 			<OnLoad>
-				tinsert(UISpecialFrames,"TWMFrame");
 				TWMFrame_Bootstrap(self);
 				TWMFrame_OnLoadExtra();
+				TWM_SetupEscapeClose(self);
 			</OnLoad>
 			<OnSizeChanged>
 				TWMFrame_OnResizeStop(self);

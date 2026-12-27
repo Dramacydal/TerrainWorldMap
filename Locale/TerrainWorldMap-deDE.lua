@@ -16,6 +16,7 @@ TWM_TOOLTIP_PLAYERJUMP_FOLLOW = "Umschalt+Klick: Folgemodus ein-/ausschalten (di
 TWM_TOOLTIP_CLICK_OPEN_MAP = "Klick: diese Karte öffnen";
 TWM_TOOLTIP_CLICK_GO_TO_DESTINATION = "Klick: zum Ziel gehen";
 TWM_OPTIONSBUTTON = "Optionen";
+TWM_TOOLTIP_OPTIONSMENU = "Klicken, um das Men\195\188 zu \195\182ffnen.";
 
 -- Minimap-/Weltkarten-Button: Tooltips und Rechtsklick-Kontextmen\195\188
 TWM_TOOLTIP_LEFTCLICK_OPEN = "|cff40ff40Linksklick|r: TerrainWorldMap \195\182ffnen";
@@ -24,7 +25,7 @@ TWM_TOOLTIP_LEFTCLICK_OVERLAY_ON = "|cff40ff40Linksklick|r: gebackenes Karten-Ov
 TWM_TOOLTIP_LEFTCLICK_OVERLAY_OFF = "|cff40ff40Linksklick|r: gebackenes Karten-Overlay deaktivieren";
 TWM_TOOLTIP_RIGHTCLICK_MENU = "|cff40ff40Rechtsklick|r: Men\195\188";
 TWM_MENU_OPEN = "TerrainWorldMap \195\182ffnen";
-TWM_MENU_SETTINGS = "Einstellungen";
+TWM_MENU_SETTINGS = "Optionen";
 TWM_MENU_CHILDMAP_TILES = "Kindkarten-Kacheln zeichnen";
 TWM_MENU_WORLDVIEW_TILES = "Kacheln auf der Azeroth-Weltkarte zeichnen";
 TWM_MENU_CITYMAP_TILES = "Kacheln auf Stadtkarten zeichnen";

@@ -17,7 +17,7 @@ nothing to your addon folder's size or your loading screens.
   (Off / On / On + Buildings); the standalone window shows them on
   continent maps too, when zoomed in.
 - **More zoom on the World Map and the Battlefield Minimap** (Shift+M) — a
-  higher maximum zoom, adjustable from 3 to 30 in the settings; mouse wheel
+  higher maximum zoom, adjustable from 3 to 30 in the options; mouse wheel
   zoom on the World Map in the Classic clients, where the game switches it
   off; and an option to reopen the World Map with the zoom and position it
   was closed with.
@@ -55,13 +55,13 @@ nothing to your addon folder's size or your loading screens.
   the World Map to open that instance's map in the standalone window. An
   icon that stands for several instances (Blackrock Mountain, Caverns of
   Time, ...) shows a list of them to pick from. Can be switched off in
-  the "Integrations" settings tab, which appears only when Leatrix Maps is
+  the "Integrations" options tab, which appears only when Leatrix Maps is
   installed and enabled.
 - **TomTom** — the TomTom waypoints are shown on the standalone window's
   map and work as on the World Map: a right click on a waypoint opens its
   TomTom menu, and TomTom's modifier (Alt by default) with a right click on
   the map creates a waypoint. On by default; can be switched off in the
-  "Integrations" settings tab, which appears only when TomTom is installed
+  "Integrations" options tab, which appears only when TomTom is installed
   and enabled.
 - **Map markers**, each independently toggleable (gear menu) — shown by
   default: Landmarks (named points of interest), Graveyards, Capitals,
@@ -83,7 +83,7 @@ nothing to your addon folder's size or your loading screens.
   class icons in the tooltips. Your corpse is marked (a skull) while you run
   back to it as a ghost.
 - **Minimap button** and a **World Map button**, both with a right-click menu.
-- **Native settings panel** (Esc → Options → AddOns → TerrainWorldMap).
+- **Options pages** (Esc → Options → AddOns → TerrainWorldMap).
 - Covers whichever continents the running client's flavor data has been
   generated for.
 - Localized: enUS, deDE, zhCN, ruRU, frFR, esES, esMX.
@@ -96,8 +96,8 @@ nothing to your addon folder's size or your loading screens.
 - `/twm` — toggle the map window; `/twm show`, `/twm hide` — show or hide it.
 - `/twm center` — show the window and center it on your character.
 - `/twm follow on|off` — turn following your character on or off.
-- `/twm reset` — reset the window position and size; `/twm reset all` — also all settings.
-- `/twm options` — open the settings.
+- `/twm reset` — reset the window position and size; `/twm reset all` — also all options.
+- `/twm options` — open the options.
 - `/twm overlay on|off` — terrain overlay on the World Map; `/twm debug` — tile debug labels.
 
 ## Contributing

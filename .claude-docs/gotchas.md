@@ -4,6 +4,13 @@ tags: [memory/repo, gotcha]
 
 # Gotchas
 
+## `UISpecialFrames` closes a window on much more than Esc
+
+Every frame in the list is hidden by `CloseAllWindows`: death, loss of control (`PLAYER_CONTROL_LOST`), loading screens,
+the UI being shown again. TWMFrame is therefore not in it; `TWM_SetupEscapeClose` closes it on Esc (not while locked)
+with its own keyboard listener. `SetPropagateKeyboardInput` is restricted in combat, so the listener changes nothing
+there: Esc closes the window and also reaches the game.
+
 ## Alterac Valley gives Lua no unit positions: only the client can draw them
 
 `C_Map.GetPlayerMapPosition(1459, unit)` is nil there (even for "player") and `UnitPosition` returns only the instance ID

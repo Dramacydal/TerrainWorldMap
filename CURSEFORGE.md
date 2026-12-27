@@ -9,7 +9,7 @@ Currently supports **WoW: Forever**, **Classic Era (Vanilla)**, **Classic Annive
 ## Features
 
 - **Real terrain overlay on the World Map** — for continents and battlegrounds alike.
-- **More zoom on the World Map and the Battlefield Minimap (Shift+M)** — mouse wheel zoom on the World Map in the Classic clients, where the game switches it off; a higher maximum zoom, adjustable from 3 to 30 in the settings; and an option to reopen the World Map with the zoom and position it was closed with.
+- **More zoom on the World Map and the Battlefield Minimap (Shift+M)** — mouse wheel zoom on the World Map in the Classic clients, where the game switches it off; a higher maximum zoom, adjustable from 3 to 30 in the options; and an option to reopen the World Map with the zoom and position it was closed with.
 - **Standalone browser window** — a movable, resizable, zoomable minimap-style view. The map fills the window under a semi-transparent header (map selectors, Goto Player, options) and footer (zoom, terrain and WMO toggles), with a category-organized map selector (Continents/Battlegrounds/Dungeons/Raids/Scenarios/Arenas), adjustable opacity and icon size. Shift+Click on Goto Player turns on follow mode (continents only).
 - **Battlegrounds** — Alterac Valley, Warsong Gulch, Arathi Basin, Eye of the Storm (plus Wintergrasp and Battle for Tol Barad on Mists, Darkspear Islands on WoW: Forever), each with real terrain, named landmarks.
 - **Instance maps in the standalone window** — dungeons, raids, scenarios and arenas, with their real layouts (WMO tiles). Show Terrain / Show WMO Layers toggles, a height cutoff slider and a WMO Tile Management menu control what is drawn.
@@ -22,7 +22,7 @@ Currently supports **WoW: Forever**, **Classic Era (Vanilla)**, **Classic Annive
 - **Player, party and raid tracking** on the map, with class-colored names and class icons in the tooltips. Your corpse is marked (a skull) while you run back to it as a ghost.
 - **Map markers**, each independently toggleable: Landmarks (points of interest), Graveyards, Capitals, Dungeons & Raids, Flight Masters (color-coded by faction) and boat and zeppelin docks (hold Shift and hover for the route, click to go to its other end) — all shown with mouseover tooltips, and all displayed in whatever language you're playing in.
 - **Flight path lines** between flight masters — hover over one to see its own routes (hold Alt for the routes arriving at it instead), or show every known route on the continent at once; hold Shift to see the real curved flight path instead of a straight line (showing every route at once can be laggy on continents with a lot of routes, especially with Shift held). An adjustable smoothing slider can further curve a hovered flight master's own routes. The flight you are on is drawn in gold, the whole route with all its stops.
-- **Minimap button and World Map button**, each with a right-click menu for quick access to settings and toggles.
+- **Minimap button and World Map button**, each with a right-click menu for quick access to options and toggles.
 - **Localized**: English, German, Chinese (Simplified), Russian, French and Spanish (Spain and Latin America) currently.
 
 ## Usage
@@ -32,13 +32,13 @@ Currently supports **WoW: Forever**, **Classic Era (Vanilla)**, **Classic Annive
 - Minimap button — left-click to toggle the window, Shift + left-click to open it centered on you, right-click for a menu.
 - `/twm` — toggle the standalone map window; `/twm show` / `/twm hide` show or hide it.
 - `/twm center` — show the window and center it on your character; `/twm follow on|off` — follow your character.
-- `/twm reset` — reset the window position and size, `/twm reset all` — also all settings; `/twm options` — open the settings.
+- `/twm reset` — reset the window position and size, `/twm reset all` — also all options; `/twm options` — open the options.
 
 ## Integrations
 
-- **Leatrix Maps** — click a dungeon or raid icon that Leatrix Maps puts on the World Map to open that instance's map in the standalone window. Can be switched off in the "Integrations" settings tab, which appears only when Leatrix Maps is installed and enabled.
+- **Leatrix Maps** — click a dungeon or raid icon that Leatrix Maps puts on the World Map to open that instance's map in the standalone window. Can be switched off in the "Integrations" options tab, which appears only when Leatrix Maps is installed and enabled.
 
-- **TomTom** — the TomTom waypoints are shown in the standalone window and work as on the World Map: a right click on a waypoint opens its TomTom menu, and TomTom's modifier (Alt by default) with a right click on the map creates a waypoint. On by default; can be switched off in the "Integrations" settings tab, which appears only when TomTom is installed and enabled.
+- **TomTom** — the TomTom waypoints are shown in the standalone window and work as on the World Map: a right click on a waypoint opens its TomTom menu, and TomTom's modifier (Alt by default) with a right click on the map creates a waypoint. On by default; can be switched off in the "Integrations" options tab, which appears only when TomTom is installed and enabled.
 
 ## Supported clients
 
