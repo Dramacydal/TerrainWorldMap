@@ -184,6 +184,10 @@
 				if(TWM_FlightPaths_PollModifierKeys) then
 					TWM_FlightPaths_PollModifierKeys();
 				end
+				-- The tooltip with the stops of the flight in progress, over its gold line.
+				if(TWM_FlightPaths_UpdateRouteTooltip) then
+					TWM_FlightPaths_UpdateRouteTooltip(self);
+				end
 			</OnUpdate>
 			<OnMouseWheel>
 				self:GetParent():ZoomBy(delta, true);

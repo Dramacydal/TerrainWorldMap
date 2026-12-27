@@ -517,6 +517,12 @@ TWM_HoveredTaxiNodeID = nil;
 -- sets/transports.lua); its route is drawn, in light blue.
 TWM_HoveredTransportID = nil;
 
+-- The "Show Current Flight" option (on by default: only an explicit false turns it off): whether the
+-- route of the flight in progress is drawn (and has its tooltip).
+function TWM_IsActiveFlightShown()
+    return TWMOption.ShowActiveFlight ~= false;
+end
+
 -- Same rule sets/flightmasters.lua uses to decide whether to draw a
 -- marker at all -- also applied here to every line endpoint, so a route
 -- never gets drawn to a flight master that isn't itself shown (e.g. an
@@ -562,18 +568,19 @@ function TWM_FlightPaths_OnPointsUpdate(frame, x, y)
     -- pan tick and the string was garbage each time.
     local shift = IsShiftKeyDown() and true or false; -- straight vs. curved (DrawRoute)
     local alt = IsAltKeyDown() and true or false; -- hover-preview: arriving routes instead of leaving ones
+    local showActive = TWM_IsActiveFlightShown(); -- the flight in progress: the "Show Current Flight" option
     local sig = lastSignature;
     if(sig.map == map and sig.showPaths == TWMOption.ShowFlightPaths
             and sig.showEnemy == TWMOption.ShowEnemyFlightmasters
             and sig.hovered == TWM_HoveredTaxiNodeID and sig.shift == shift and sig.alt == alt
-            and sig.flight == activeFlight and sig.transport == TWM_HoveredTransportID
+            and sig.flight == activeFlight and sig.showActive == showActive and sig.transport == TWM_HoveredTransportID
             and sig.transportZoom == (TWM_HoveredTransportID and z or nil) -- the arrowhead's size
             and sig.interpolation == TWMOption.FlightPathInterpolation) then -- hover-only smoothing (DrawRoute)
         return;
     end
     sig.map, sig.showPaths, sig.showEnemy = map, TWMOption.ShowFlightPaths, TWMOption.ShowEnemyFlightmasters;
     sig.hovered, sig.shift, sig.alt, sig.interpolation = TWM_HoveredTaxiNodeID, shift, alt, TWMOption.FlightPathInterpolation;
-    sig.flight = activeFlight;
+    sig.flight, sig.showActive = activeFlight, showActive;
     sig.transport = TWM_HoveredTransportID;
     sig.transportZoom = TWM_HoveredTransportID and z or nil;
 
@@ -632,7 +639,7 @@ function TWM_FlightPaths_OnPointsUpdate(frame, x, y)
     end
 
     -- The flight in progress, whatever else is drawn: each hop that is on this map.
-    if(activeFlight) then
+    if(activeFlight and showActive) then
         for _, hop in ipairs(activeFlight) do
             local from, to = Twm_TaxiNodeInfo[hop[1]], Twm_TaxiNodeInfo[hop[2]];
             if(from and to and from.continent == map and to.continent == map) then
@@ -654,4 +661,126 @@ function TWM_FlightPaths_Refresh()
     if(frame and x) then
         TWM_FlightPaths_OnPointsUpdate(frame, x, y);
     end
+end
+
+----------------------------------------------------------------------
+-- Tooltip of the flight in progress
+--
+-- A Line is a region, it has no mouse events: the view's OnUpdate asks every tick whether the cursor is
+-- within ROUTE_HOVER_PX (screen pixels) of the gold route (TWM_FlightPaths_UpdateRouteTooltip), and
+-- then the Blizzard GameTooltip, at the place the "Tooltip position" option says (Points.lua), lists
+-- the stops of the route in order.
+----------------------------------------------------------------------
+
+local ROUTE_HOVER_PX = 8;
+local routeTipOwner, routeTipFlight;
+
+local function HideRouteTooltip()
+    if(routeTipOwner) then
+        if(GameTooltip:IsOwned(routeTipOwner)) then GameTooltip:Hide(); end
+        routeTipOwner, routeTipFlight = nil, nil;
+    end
+end
+
+-- Whether the Big point (bx, by) is within sqrt(limit2) Big units of a hop of the flight in progress
+-- that is on `map` (the hop's real path, else the straight line between its ends, like CurrentHop).
+local function OverActiveRoute(map, bx, by, limit2)
+    for _, hop in ipairs(activeFlight) do
+        local from, to = Twm_TaxiNodeInfo[hop[1]], Twm_TaxiNodeInfo[hop[2]];
+        if(from and to and from.continent == map and to.continent == map) then
+            local pathID = Twm_TaxiPathIDByPair[hop[1] .. "->" .. hop[2]];
+            local spline = pathID and Twm_taxipathnodes and Twm_taxipathnodes[pathID];
+            if(spline and #spline >= 2) then
+                for k = 1, #spline - 1 do
+                    if(SegmentDistance2(bx, by, spline[k][1], spline[k][2], spline[k + 1][1], spline[k + 1][2]) <= limit2) then
+                        return true;
+                    end
+                end
+            elseif(SegmentDistance2(bx, by, from.x, from.y, to.x, to.y) <= limit2) then
+                return true;
+            end
+        end
+    end
+    return false;
+end
+
+-- The names of the stops of the flight in progress, in order: where it starts, the stops on the way,
+-- where it ends (a hop starts where the previous one ended). Also, for each hop, the index of the
+-- stop it starts at and of the stop it ends at.
+local function RouteStops()
+    local names, hopStart, hopEnd = {}, {}, {};
+    for i, hop in ipairs(activeFlight) do
+        if(i == 1 or hop[1] ~= activeFlight[i - 1][2]) then
+            local from = Twm_TaxiNodeInfo[hop[1]];
+            names[#names + 1] = from and from.name or "?";
+        end
+        hopStart[i] = #names;
+        local to = Twm_TaxiNodeInfo[hop[2]];
+        names[#names + 1] = to and to.name or "?";
+        hopEnd[i] = #names;
+    end
+    return names, hopStart, hopEnd;
+end
+
+local routeTipHop; -- the hop the player was on when the tooltip was made
+local routeTipMarked; -- whether the tooltip singles out a stop (a route of more than two points)
+
+-- The tooltip: the stops in order, gold. With stops on the way (more than the start and the end), the
+-- one the flight is heading for is put between "> " and " <"; a route of two points has none singled out.
+local function ShowRouteTooltip(view)
+    routeTipOwner, routeTipFlight = view, activeFlight;
+    TWM_SetTooltipOwner(view);
+    GameTooltip:SetText(TWM_FLIGHT_ROUTE, 1, 1, 1);
+
+    local names, _, hopEnd = RouteStops();
+    local nextStop;
+    routeTipHop = nil;
+    routeTipMarked = #names > 2;
+    if(routeTipMarked) then
+        routeTipHop = CurrentHop();
+        nextStop = routeTipHop and hopEnd[routeTipHop];
+    end
+    for i, name in ipairs(names) do
+        if(i == nextStop) then
+            GameTooltip:AddLine(i .. ". > " .. name .. " <", 1, 0.82, 0);
+        else
+            GameTooltip:AddLine(i .. ". " .. name, 1, 0.82, 0);
+        end
+    end
+    GameTooltip:Show();
+end
+
+local routeTipChecked = 0;
+
+-- From the view's OnUpdate (Templates.xml).
+function TWM_FlightPaths_UpdateRouteTooltip(view)
+    local frame = view:GetParent();
+    -- Not over a marker (it has its own tooltip), not while Shift shows the area's (AreaMap.lua), nor
+    -- over the header and footer (their buttons have theirs).
+    if(not activeFlight or not TWM_IsActiveFlightShown() or not frame.opt or view.dragme or view.inpoint or IsShiftKeyDown() or not view:IsMouseOver()
+            or _G[frame:GetName() .. "Header"]:IsMouseOver() or _G[frame:GetName() .. "Footer"]:IsMouseOver()) then
+        HideRouteTooltip();
+        return;
+    end
+
+    local bx, by = TWM_CursorBigCoords(view);
+    local bigPerPixel = math.abs(TWM_Mini2Big_Coord(1, 0) - TWM_Mini2Big_Coord(0, 0)) / frame:GetZoom();
+    local limit = ROUTE_HOVER_PX * bigPerPixel;
+    if(not OverActiveRoute(frame.opt.Map, bx, by, limit * limit)) then
+        HideRouteTooltip();
+        return;
+    end
+
+    if(routeTipOwner == view and routeTipFlight == activeFlight and GameTooltip:IsOwned(view) and GameTooltip:IsShown()) then
+        TWM_PlaceTooltip(view); -- follows the cursor
+        -- the marks move on as the flight goes: looked at twice a second
+        local now = GetTime();
+        if(routeTipMarked and now - routeTipChecked >= 0.5) then
+            routeTipChecked = now;
+            if(CurrentHop() ~= routeTipHop) then ShowRouteTooltip(view); end
+        end
+        return;
+    end
+    routeTipChecked = GetTime();
+    ShowRouteTooltip(view);
 end

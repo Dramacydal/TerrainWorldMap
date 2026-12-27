@@ -518,6 +518,13 @@ AddCheckbox(browserTab, TWM_OPTIONS_SHOW_ENEMY_FLIGHTMASTERS, TWM_TOOLTIP_OPT_SH
     end,
     flightmastersRow);
 
+AddCheckbox(browserTab, TWM_OPTIONS_SHOW_ACTIVE_FLIGHT, TWM_TOOLTIP_OPT_SHOWACTIVEFLIGHT, true,
+    TWM_IsActiveFlightShown,
+    function(value)
+        TWMOption.ShowActiveFlight = value;
+        TWM_FlightPaths_Refresh();
+    end);
+
 AddMarkerCheckbox("transports", TWM_OPTIONS_SHOW_TRANSPORTS, TWM_TOOLTIP_OPT_SHOWTRANSPORTS);
 
 AddSlider(browserTab, TWM_OPTIONS_ICONSIZE, TWM_TOOLTIP_OPT_ICONSIZE, TWM_FRAME_OPTION_DEFAULTS.IconSize, 0.5, 3.0, 0.1, 1,

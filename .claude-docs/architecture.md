@@ -324,6 +324,19 @@ hop being flown is found from the player's position (`TWM_GetUnitContinentPositi
 coordinates): the hop whose path -- the real spline, else the straight line -- is nearest (`CurrentHop`),
 not from the clock (Leatrix Plus counts time). Not handled: a `/reload` in mid-flight (the route is not
 saved), a flight on a continent other than the displayed one (nothing is drawn there).
+Hovering the gold line shows a tooltip with the stops of the route in order (start, stops on the way,
+destination; `TWM_FlightPaths_UpdateRouteTooltip`, called from the ViewFrame's OnUpdate in Templates.xml). A `Line`
+has no mouse events, so each tick the cursor (`TWM_CursorBigCoords`) is measured against the active hops' paths
+(`OverActiveRoute`, `ROUTE_HOVER_PX` screen pixels); it is the Blizzard `GameTooltip` at the "Tooltip position"
+corner like the markers' and the area's, and yields to a marker tooltip, to Shift (the area tooltip), a drag and the
+header/footer. The stops are listed in gold; a route of two points has none singled out, with stops on the way the
+one the flight is heading for (the end of `CurrentHop()`'s hop) is written "3. > Name <" (looked at twice a second;
+none while the position is not known). No check marks, arrows or colors: the tooltip's font has no such characters,
+texture escapes looked bad, and white or another color did not suit the white title.
+The "Show Current Flight" option (Browser tab, Map Markers, before "Show Transports"; `TWMOption.ShowActiveFlight`,
+on by default, only an explicit `false` turns it off, `TWM_IsActiveFlightShown`) turns the gold route and its tooltip
+off: the flight is still tracked (`activeFlight`), only not drawn; the option is part of `lastSignature`
+(`sig.showActive`), so switching it redraws the lines at once.
 
 `TWM_IsFlightmasterVisible(faction)` (`FlightPaths.lua`) is the single
 source of truth for "should this faction's flight masters be shown right
